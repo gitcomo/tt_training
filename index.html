@@ -96,7 +96,7 @@ const ctx = canvas.getContext('2d');
 const W = 800, H = 500;
 const NET_H = 0.11;
 
-// 거리선 깊이(z) 기준
+// 가상의 거리선 깊이(z) 기준 (테이블과 같은 높이 y = 0)
 const Z_45 = 1.12;
 const Z_75 = 1.24;
 const Z_100 = 1.36;
@@ -310,9 +310,9 @@ function drawBackground() {
 
   if (document.getElementById('guideCheck').checked) {
     const lines = [
-      { z: Z_45,  color: 'rgba(56, 189, 248, 0.5)',  textColor: 'rgba(56, 189, 248, 0.9)',  label: '45cm (낮은/4배 커트)' },
-      { z: Z_75,  color: 'rgba(251, 146, 60, 0.5)',  textColor: 'rgba(251, 146, 60, 0.9)',  label: '75cm (중간/2배 커트)' },
-      { z: Z_100, color: 'rgba(248, 113, 113, 0.5)', textColor: 'rgba(248, 113, 113, 0.9)', label: '100cm (파워 드라이브)' }
+      { z: Z_45,  color: 'rgba(56, 189, 248, 0.55)',  textColor: 'rgba(56, 189, 248, 0.95)',  label: '45cm (낮은/4배 커트)' },
+      { z: Z_75,  color: 'rgba(251, 146, 60, 0.55)',  textColor: 'rgba(251, 146, 60, 0.95)',  label: '75cm (중간/2배 커트)' },
+      { z: Z_100, color: 'rgba(248, 113, 113, 0.55)', textColor: 'rgba(248, 113, 113, 0.95)', label: '100cm (파워 드라이브)' }
     ];
     ctx.save();
     ctx.setLineDash([6, 6]);
@@ -388,9 +388,7 @@ function drawOpponent() {
   const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
   oppX += (targetX - oppX) * 0.25;
   oppZ += (oppTargetZ - oppZ) * 0.25;
-  if (Math.abs(oppTargetZ - oppZ) < 0.008) {
-    oppZ = oppTargetZ;
-  }
+  if (Math.abs(oppTargetZ - oppZ) < 0.008) oppZ = oppTargetZ;
 
   const p = project(oppX, oppZ, 0);
   const sc = p.scale * 1.15;
@@ -423,25 +421,33 @@ function drawOpponent() {
 
 function drawPartner() {
   partnerZ += (partnerTargetZ - partnerZ) * 0.25;
-  if (Math.abs(partnerTargetZ - partnerZ) < 0.008) {
-    partnerZ = partnerTargetZ;
-  }
+  if (Math.abs(partnerTargetZ - partnerZ) < 0.008) partnerZ = partnerTargetZ;
 
+  // 가상의 거리선(테이블 높이)에 파트너 기준점이 딱 닿도록 정렬
   const p = project(partnerX, partnerZ, 0);
   const sc = p.scale * 0.80;
 
   ctx.save();
-  ctx.globalAlpha = 0.50;
+  ctx.globalAlpha = 0.55;
   ctx.translate(p.x, p.y);
+
+  // 기준선 접촉 마커(작은 가로선)
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-24 * sc, 0);
+  ctx.lineTo(24 * sc, 0);
+  ctx.stroke();
+
   ctx.fillStyle = '#1e293b';
   ctx.strokeStyle = '#64748b';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(-28 * sc, -70 * sc, 56 * sc, 62 * sc, 12 * sc);
+  ctx.roundRect(-28 * sc, -58 * sc, 56 * sc, 58 * sc, 12 * sc);
   ctx.fill(); ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(0, -88 * sc, 17 * sc, 0, Math.PI * 2);
+  ctx.arc(0, -76 * sc, 17 * sc, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
 
   if (pendingSwingAnim && pendingSwingAnim.who === 'partner' && pendingSwingAnim.timer > 0) {
@@ -466,7 +472,8 @@ function getBallState(t) {
   const u = waitingForInput ? 1 : Math.min(1, (t - s.tBounce) / (s.tHitEnd - s.tBounce));
   const x = s.startX + (s.endX - s.startX) * (0.72 + 0.28 * u);
   const z = s.bounceZ + (s.zEnd - s.bounceZ) * u;
-  const y = Math.sin(u * Math.PI * 0.65) * sh.postH;
+  // 가상의 거리선(테이블과 같은 높이)에 도달할 때(u->1) y 착시를 0으로 수렴시켜 선에 정확히 닿게 함
+  const y = Math.sin(u * Math.PI) * sh.postH;
   return { x, z, y: Math.max(0, y), color: sh.color };
 }
 
@@ -489,11 +496,14 @@ function drawBall(t) {
   drawBounceRing(bx, s.bounceZ, t - s.tBounce);
 
   const b = getBallState(t);
-  const sh = project(b.x, b.z, 0);
-  const shadowAlpha = Math.max(0.10, 0.55 - b.y * 1.1);
+
+  // 그림자는 테이블 아래 바닥 쪽으로 더 멀리 그려 높이감과 거리선 도달 여부를 명확히 구분
+  const shadowOffsetZ = b.y * 0.55;
+  const sh = project(b.x, b.z + shadowOffsetZ, -0.06);
+  const shadowAlpha = Math.max(0.14, 0.58 - b.y * 0.9);
   ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
   ctx.beginPath();
-  ctx.ellipse(sh.x, sh.y, 7 * sh.scale, 3.2 * sh.scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(sh.x, sh.y, 7.5 * sh.scale, 3.5 * sh.scale, 0, 0, Math.PI * 2);
   ctx.fill();
 
   const p = project(b.x, b.z, b.y);
