@@ -84,7 +84,7 @@
     </div>
     <div class="checks">
       <label><input type="checkbox" id="blindCheck" checked> 상대 구질 숨김</label>
-      <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75cm)</label>
+      <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75/100cm)</label>
       <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
     </div>
   </div>
@@ -93,9 +93,13 @@
 <script>
 const canvas = document.getElementById('court');
 const ctx = canvas.getContext('2d');
-// 논리 좌표계(800x500)를 유지하고 화면에만 90도 회전해 렌더링
 const W = 800, H = 500;
 const NET_H = 0.11;
+
+// 거리선 깊이(z) 기준
+const Z_45 = 1.12;
+const Z_75 = 1.24;
+const Z_100 = 1.36;
 
 const SHOTS = {
   shortCut:   { name: '짧은 하회전',   type: 'cut',   color: '#38bdf8', bounceZ: 0.65, netH: 0.13, preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
@@ -106,6 +110,13 @@ const SHOTS = {
   midDrive:   { name: '중간 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.86, netH: 0.18, preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
   powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
+
+// 구질별 파트너 목표 거리선 반환
+function getTargetZForShot(shotKey) {
+  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_4') return Z_45;
+  if (shotKey === 'powerDrive') return Z_100;
+  return Z_75; // midDrive, loopDrive, cut_2
+}
 
 function project(x, z, y = 0) {
   const topY = 145, botY = 395;
@@ -140,6 +151,8 @@ let seg = null;
 let elapsed = 0;
 let oppX = 0;
 let partnerX = -0.25;
+let partnerZ = Z_75;
+let partnerTargetZ = Z_75;
 let trail = [];
 let playedEvents = new Set();
 let pendingSwingAnim = null;
@@ -178,6 +191,13 @@ function startSegment(direction, shotKey, hitter, startX) {
   const endX = (Math.random() - 0.5) * 0.68;
   const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
 
+  // 상대가 파트너에게 칠 때 구질에 맞춰 파트너 목표 거리선 갱신
+  if (direction === 'opp_to_near' && hitter === 'partner') {
+    partnerTargetZ = getTargetZForShot(shotKey);
+  } else if (direction === 'near_to_opp' && hitter === 'partner') {
+    partnerTargetZ = getTargetZForShot(shotKey);
+  }
+
   seg = {
     direction, shotKey, sh, hitter,
     startX, endX, bounceZ,
@@ -195,6 +215,8 @@ function startNewRally() {
   const startKeys = ['shortCut', 'longCut', 'cut_2', 'cut_4'];
   const firstKey = startKeys[Math.floor(Math.random() * startKeys.length)];
   partnerX = (Math.random() - 0.5) * 0.55;
+  partnerTargetZ = getTargetZForShot(firstKey);
+  partnerZ = partnerTargetZ;
   startSegment('near_to_opp', firstKey, 'partner', partnerX);
 }
 
@@ -210,7 +232,6 @@ function advanceRally() {
   const s = seg;
   if (s.direction === 'near_to_opp') {
     const oppShotKey = resolveOppShot(s.shotKey);
-    // 파트너와 내가 반드시 한 번씩 번갈아 치도록 지정
     const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
     pendingSwingAnim = { who: 'opp', type: SHOTS[oppShotKey].type, color: SHOTS[oppShotKey].color, timer: 0.38 };
     startSegment('opp_to_near', oppShotKey, nextTarget, s.endX);
@@ -268,22 +289,23 @@ function drawBackground() {
   ctx.fillRect(0, 145, W, H - 145);
 
   if (document.getElementById('guideCheck').checked) {
-    const g45 = project(-0.52, 1.12), g45r = project(0.52, 1.12);
-    const g75 = project(-0.55, 1.24), g75r = project(0.55, 1.24);
+    const lines = [
+      { z: Z_45,  color: 'rgba(56, 189, 248, 0.5)',  textColor: 'rgba(56, 189, 248, 0.9)',  label: '45cm (낮은/4배 커트)' },
+      { z: Z_75,  color: 'rgba(251, 146, 60, 0.5)',  textColor: 'rgba(251, 146, 60, 0.9)',  label: '75cm (중간/2배 커트)' },
+      { z: Z_100, color: 'rgba(248, 113, 113, 0.5)', textColor: 'rgba(248, 113, 113, 0.9)', label: '100cm (파워 드라이브)' }
+    ];
     ctx.save();
     ctx.setLineDash([6, 6]);
     ctx.lineWidth = 1.5;
-
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-    ctx.beginPath(); ctx.moveTo(g45.x, g45.y); ctx.lineTo(g45r.x, g45r.y); ctx.stroke();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-    ctx.font = '12px sans-serif';
-    ctx.fillText('45~50cm (짧은 커트)', g45.x + 8, g45.y - 6);
-
-    ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
-    ctx.beginPath(); ctx.moveTo(g75.x, g75.y); ctx.lineTo(g75r.x, g75r.y); ctx.stroke();
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
-    ctx.fillText('75cm (중립/드라이브)', g75.x + 8, g75.y - 6);
+    ctx.font = '11px sans-serif';
+    for (const l of lines) {
+      const pL = project(-0.55, l.z);
+      const pR = project(0.55, l.z);
+      ctx.strokeStyle = l.color;
+      ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke();
+      ctx.fillStyle = l.textColor;
+      ctx.fillText(l.label, pL.x + 8, pL.y - 4);
+    }
     ctx.restore();
   }
 
@@ -376,11 +398,14 @@ function drawOpponent() {
 }
 
 function drawPartner() {
-  const p = project(partnerX, 1.08, 0);
-  const sc = p.scale * 0.82;
+  // 구질에 따른 목표 거리선(45 / 75 / 100cm)으로 부드럽게 이동
+  partnerZ += (partnerTargetZ - partnerZ) * 0.14;
+
+  const p = project(partnerX, partnerZ, 0);
+  const sc = p.scale * 0.80;
 
   ctx.save();
-  ctx.globalAlpha = 0.48;
+  ctx.globalAlpha = 0.50;
   ctx.translate(p.x, p.y);
   ctx.fillStyle = '#1e293b';
   ctx.strokeStyle = '#64748b';
@@ -496,7 +521,6 @@ function loop(now) {
     if (elapsed >= seg.tHitEnd) advanceRally();
   }
 
-  // 세로 캔버스(500x800)에 시계 방향 90도 회전해서 그리기
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
   ctx.translate(canvas.width, 0);
