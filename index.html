@@ -170,12 +170,15 @@ let playedEvents = new Set();
 let pendingSwingAnim = null;
 
 
+
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
 
   if (swingType === 'drive') {
-    // 상회전 스윙: 하회전 → 루프 드라이브 / 상회전 → 중간 드라이브
-    return incomingType === 'cut' ? 'loopDrive' : 'midDrive';
+    // 상회전 스윙
+    if (incomingType === 'cut') return 'loopDrive';      // 하회전 → 루프 드라이브
+    if (incomingShotKey === 'midDrive') return 'powerDrive'; // 중간 → 파워 드라이브
+    return 'midDrive';                                   // 루프/파워 → 중간 드라이브
   }
 
   // 하회전 스윙
