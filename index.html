@@ -3,22 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>탁구 구질·타이밍 반응 시뮬레이터</title>
+<title>탁구 랠리 스텝·구질 시뮬레이터</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     background: #11161d; color: #e6edf3;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     display: flex; flex-direction: column; align-items: center;
-    padding: 16px; min-height: 100vh;
+    padding: 14px; min-height: 100vh;
   }
   .wrap { width: 100%; max-width: 780px; }
-  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
+  }
   h1 { font-size: 1.05rem; font-weight: 600; }
-  .badges { display: flex; gap: 6px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
   .badge {
-    font-size: 0.82rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-    background: #212a36; color: #8b949e; text-align: center;
+    font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    background: #212a36; color: #94a3b8; text-align: center;
   }
   .badge.cut { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
   .badge.drive { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
@@ -27,19 +30,29 @@
     background: #0d1218; border: 1px solid #26303d; border-radius: 10px;
     display: block;
   }
+  .swing-bar {
+    margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  }
+  .swing-btn {
+    padding: 14px 12px; font-size: 1rem; font-weight: 700; border-radius: 10px;
+    border: 2px solid transparent; cursor: pointer; transition: transform 0.08s;
+  }
+  .swing-btn:active { transform: scale(0.97); }
+  .swing-btn.drive { background: #c2410c; border-color: #fb923c; color: #fff; }
+  .swing-btn.cut { background: #0369a1; border-color: #38bdf8; color: #fff; }
+  .swing-btn.selected { box-shadow: 0 0 0 3px rgba(255,255,255,0.45); }
   .controls {
-    margin-top: 12px; display: flex; flex-direction: column; gap: 8px;
+    margin-top: 10px; display: flex; flex-direction: column; gap: 8px;
     background: #18202a; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid #26303d; font-size: 0.85rem;
+    border: 1px solid #26303d; font-size: 0.84rem;
   }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
   .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  button, select {
+  button.util, select {
     background: #232f3e; color: #e6edf3; border: 1px solid #35455a;
-    border-radius: 6px; padding: 6px 10px; font-size: 0.83rem; cursor: pointer;
+    border-radius: 6px; padding: 6px 10px; font-size: 0.82rem; cursor: pointer;
   }
   button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
-  button:hover { filter: brightness(1.1); }
   label { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #cbd5e1; font-size: 0.82rem; }
   .hint { margin-top: 8px; font-size: 0.78rem; color: #8b949e; line-height: 1.5; }
 </style>
@@ -47,20 +60,25 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>탁구 구질·타이밍 반응 시뮬레이터</h1>
+    <h1>탁구 랠리 스텝·구질 시뮬레이터</h1>
     <div class="badges">
-      <div id="partnerBadge" class="badge">파트너 대기</div>
-      <div id="shotBadge" class="badge">상대 대기</div>
+      <div id="turnBadge" class="badge">대기</div>
+      <div id="shotBadge" class="badge">상대 구질</div>
     </div>
   </header>
 
   <canvas id="court" width="800" height="500"></canvas>
 
+  <div class="swing-bar">
+    <button id="btnDrive" class="swing-btn drive">상회전 스윙 (←)</button>
+    <button id="btnCut" class="swing-btn cut">하회전 스윙 (→)</button>
+  </div>
+
   <div class="controls">
     <div class="row">
       <div class="group">
-        <button id="toggleBtn" class="primary">일시정지</button>
-        <button id="nextBtn">다음 랠리</button>
+        <button id="toggleBtn" class="util primary">일시정지</button>
+        <button id="nextBtn" class="util">새 랠리</button>
         <select id="speedSelect">
           <option value="0.4">0.4x 슬로우</option>
           <option value="0.6">0.6x</option>
@@ -74,33 +92,12 @@
         <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
       </div>
     </div>
-    <div class="row">
-      <div class="group">
-        <span style="color:#94a3b8; font-size:0.8rem;">파트너:</span>
-        <select id="partnerMode">
-          <option value="random">랜덤 (커트/드라이브)</option>
-          <option value="cut_1">하회전 - 1단계 (네트 살짝 위)</option>
-          <option value="cut_2">하회전 - 2단계 (네트 2개 높이)</option>
-          <option value="cut_4">하회전 - 3단계 (네트 4개 높이)</option>
-          <option value="drive">상회전 (드라이브)</option>
-        </select>
-      </div>
-      <div class="group">
-        <span style="color:#94a3b8; font-size:0.8rem;">상대:</span>
-        <select id="modeSelect">
-          <option value="random">자동 랜덤 (파트너 연동)</option>
-          <option value="shortCut">짧은 하회전만</option>
-          <option value="longCut">긴 하회전만</option>
-          <option value="loopDrive">루프 드라이브만</option>
-          <option value="powerDrive">파워 드라이브만</option>
-        </select>
-      </div>
-    </div>
   </div>
 
   <p class="hint">
-    * 스윙 아크: <span style="color:#38bdf8">파란색(위→아래) = 하회전(커트)</span> / <span style="color:#fb923c">주황색(아래→위) = 상회전(드라이브)</span><br>
-    * 파트너가 하회전을 2단계(네트 2개), 3단계(네트 4개)로 띄우면 상대가 공격(루프/파워 드라이브)할 확률이 높아집니다.
+    * <b>내 차례</b>에 상대 볼이 오면 아래 버튼(또는 키보드 <b>← 상회전 / → 하회전</b>)을 미리 눌러두면 타점에서 자동 스윙합니다.<br>
+    * 규칙: 상대 <b>하회전</b>→상회전=루프 / 하회전=긴 커트 · 상대 <b>상회전</b>→상회전=중간 드라이브 / 하회전=4개 높이 하회전<br>
+    * 높이 연동: 하회전 <b>네트 2개</b>→상대 <b>중간 드라이브</b> / <b>네트 4개</b>→상대 <b>파워 드라이브</b>
   </p>
 </div>
 
@@ -108,37 +105,19 @@
 const canvas = document.getElementById('court');
 const ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
-const NET_H = 0.11; // 기준 네트 높이
+const NET_H = 0.11;
 
-// 파트너 구질 프리셋
-const PARTNER_PRESETS = {
-  cut_1: { name: 'P: 커트(낮음)', type: 'cut', color: '#38bdf8', peakH: NET_H * 1.25, flightT: 0.44, oppBounceZ: 0.34 },
-  cut_2: { name: 'P: 커트(네트×2)', type: 'cut', color: '#38bdf8', peakH: NET_H * 2.1,  flightT: 0.52, oppBounceZ: 0.25 },
-  cut_4: { name: 'P: 커트(네트×4)', type: 'cut', color: '#38bdf8', peakH: NET_H * 4.0,  flightT: 0.68, oppBounceZ: 0.20 },
-  drive: { name: 'P: 드라이브',    type: 'drive', color: '#fb923c', peakH: NET_H * 1.65, flightT: 0.34, oppBounceZ: 0.16 }
+// 구질 프리셋 (z: 0=상대 엔드라인, 0.5=네트, 1.0=내/파트너 엔드라인)
+const SHOTS = {
+  shortCut:   { name: '짧은 하회전',   type: 'cut',   color: '#38bdf8', bounceZ: 0.65, netH: 0.13, preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
+  longCut:    { name: '긴 하회전',     type: 'cut',   color: '#38bdf8', bounceZ: 0.89, netH: 0.11, preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
+  cut_2:      { name: '하회전(네트×2)', type: 'cut',   color: '#38bdf8', bounceZ: 0.78, netH: NET_H * 2.0, preT: 0.52, postT: 0.48, postH: 0.18, drop: 0.90 },
+  cut_4:      { name: '하회전(네트×4)', type: 'cut',   color: '#38bdf8', bounceZ: 0.82, netH: NET_H * 4.0, preT: 0.68, postT: 0.50, postH: 0.30, drop: 0.95 },
+  loopDrive:  { name: '루프 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.81, netH: 0.29, preT: 0.54, postT: 0.32, postH: 0.24, drop: 1.75 },
+  midDrive:   { name: '중간 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.86, netH: 0.18, preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
+  powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
 
-// 상대 구질 프리셋 (z: 0=상대 엔드라인, 0.5=네트, 1.0=내 엔드라인)
-const PRESETS = {
-  shortCut: {
-    name: '짧은 하회전', type: 'cut', color: '#38bdf8',
-    bounceZ: 0.65, netH: 0.14, preT: 0.52, postT: 0.62, postH: 0.11, drop: 0.85
-  },
-  longCut: {
-    name: '긴 하회전', type: 'cut', color: '#38bdf8',
-    bounceZ: 0.90, netH: 0.10, preT: 0.48, postT: 0.52, postH: 0.10, drop: 0.90
-  },
-  loopDrive: {
-    name: '루프 드라이브', type: 'drive', color: '#fb923c',
-    bounceZ: 0.81, netH: 0.30, preT: 0.54, postT: 0.30, postH: 0.25, drop: 1.75
-  },
-  powerDrive: {
-    name: '파워 드라이브', type: 'drive', color: '#fb923c',
-    bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30
-  }
-};
-
-// 원근 투영 (음수 z NaN 버그 수정 완료)
 function project(x, z, y = 0) {
   const topY = 145, botY = 395;
   const topW = 280, botW = 640;
@@ -150,7 +129,6 @@ function project(x, z, y = 0) {
   return { x: sx, y: sy - y * 240 * scale, scale };
 }
 
-// 효과음
 let audioCtx = null;
 function beep(freq, dur = 0.05, vol = 0.12) {
   if (!document.getElementById('soundCheck').checked) return;
@@ -166,68 +144,63 @@ function beep(freq, dur = 0.05, vol = 0.12) {
   osc.start(); osc.stop(audioCtx.currentTime + dur);
 }
 
+// 랠리 상태
+// segment: 'near_to_opp' | 'opp_to_near'
+// hitter: 'partner' | 'me'
 let playing = true;
 let lastTime = performance.now();
-let scenario = null;
+let seg = null;
 let elapsed = 0;
 let oppX = 0;
+let partnerX = -0.25;
+let myChoice = 'drive'; // 기본 대기 선택
 let trail = [];
 let playedEvents = new Set();
+let pendingSwingAnim = null;
 
-function pickPartnerShot() {
-  const mode = document.getElementById('partnerMode').value;
-  if (mode !== 'random') return { key: mode, ...PARTNER_PRESETS[mode] };
-  const r = Math.random();
-  let key = 'cut_1';
-  if (r < 0.30) key = 'cut_1';
-  else if (r < 0.55) key = 'cut_2';
-  else if (r < 0.75) key = 'cut_4';
-  else key = 'drive';
-  return { key, ...PARTNER_PRESETS[key] };
+function setMyChoice(type) {
+  myChoice = type;
+  document.getElementById('btnDrive').classList.toggle('selected', type === 'drive');
+  document.getElementById('btnCut').classList.toggle('selected', type === 'cut');
 }
 
-function pickOppShot(partnerKey) {
-  const mode = document.getElementById('modeSelect').value;
-  if (mode !== 'random') return PRESETS[mode];
-
-  const r = Math.random();
-  // 파트너가 하회전을 띄웠을 때 상대 공격 확률 반영
-  if (partnerKey === 'cut_4') {
-    return r < 0.75 ? PRESETS.powerDrive : PRESETS.loopDrive;
+// 규칙: 이전 상대 구질 + 스윙 타입 -> 다음 구질 결정
+function resolveReturnShot(incomingShotKey, swingType) {
+  const incomingType = SHOTS[incomingShotKey].type;
+  if (incomingType === 'cut') {
+    return swingType === 'drive' ? 'loopDrive' : 'longCut';
   }
-  if (partnerKey === 'cut_2') {
-    if (r < 0.45) return PRESETS.loopDrive;
-    if (r < 0.80) return PRESETS.powerDrive;
-    return PRESETS.shortCut;
-  }
-  if (partnerKey === 'drive') {
-    if (r < 0.50) return PRESETS.powerDrive;
-    if (r < 0.80) return PRESETS.loopDrive;
-    return PRESETS.longCut;
-  }
-  // cut_1 (낮은 커트)
-  if (r < 0.35) return PRESETS.shortCut;
-  if (r < 0.65) return PRESETS.longCut;
-  return PRESETS.loopDrive;
+  return swingType === 'drive' ? 'midDrive' : 'cut_4';
 }
 
-function newRally() {
-  const pShot = pickPartnerShot();
-  const shot = pickOppShot(pShot.key);
-  const partnerX = (Math.random() - 0.5) * 0.60;
-  const oppTargetX = (Math.random() - 0.5) * 0.64;
-  const returnEndX = (Math.random() - 0.5) * 0.66;
+// 규칙: 가까운 쪽(파트너/나) 구질 -> 상대 응수 결정
+function resolveOppShot(incomingShotKey) {
+  if (incomingShotKey === 'cut_2') return 'midDrive';
+  if (incomingShotKey === 'cut_4') return 'powerDrive';
+  const r = Math.random();
+  if (incomingShotKey === 'loopDrive' || incomingShotKey === 'midDrive') {
+    return r < 0.65 ? 'midDrive' : 'longCut';
+  }
+  if (incomingShotKey === 'longCut' || incomingShotKey === 'shortCut') {
+    if (r < 0.40) return 'shortCut';
+    if (r < 0.70) return 'longCut';
+    return 'loopDrive';
+  }
+  return 'midDrive';
+}
 
-  const tPartnerHit = 0.28;
-  const tOppBounce = tPartnerHit + pShot.flightT;
-  const tOppHit = tOppBounce + (pShot.key === 'cut_4' ? 0.34 : 0.28);
-  const tMyBounce = tOppHit + shot.preT;
-  const tMyHit = tMyBounce + shot.postT;
-  const tEnd = tMyHit + 0.55;
+function startSegment(direction, shotKey, hitter, startX) {
+  const sh = SHOTS[shotKey];
+  const endX = (Math.random() - 0.5) * 0.68;
+  const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
 
-  scenario = {
-    pShot, shot, partnerX, oppTargetX, returnEndX,
-    tPartnerHit, tOppBounce, tOppHit, tMyBounce, tMyHit, tEnd
+  const tBounce = sh.preT;
+  const tHitEnd = sh.preT + sh.postT;
+
+  seg = {
+    direction, shotKey, sh, hitter,
+    startX, endX, bounceZ,
+    tBounce, tHitEnd
   };
   elapsed = 0;
   trail = [];
@@ -235,37 +208,66 @@ function newRally() {
   updateBadges();
 }
 
-function updateBadges() {
-  const pBadge = document.getElementById('partnerBadge');
-  const sBadge = document.getElementById('shotBadge');
-  const blind = document.getElementById('blindCheck').checked;
-  if (!scenario) return;
+function startNewRally() {
+  const startKeys = ['shortCut', 'longCut', 'cut_2', 'cut_4'];
+  const firstKey = startKeys[Math.floor(Math.random() * startKeys.length)];
+  partnerX = (Math.random() - 0.5) * 0.55;
+  startSegment('near_to_opp', firstKey, 'partner', partnerX);
+}
 
-  pBadge.textContent = scenario.pShot.name;
-  pBadge.className = 'badge ' + scenario.pShot.type;
-
-  if (blind && elapsed < scenario.tMyBounce + 0.05) {
-    sBadge.textContent = '상대 구질 판단 중...';
-    sBadge.className = 'badge';
+function advanceRally() {
+  const s = seg;
+  if (s.direction === 'near_to_opp') {
+    // 상대가 받아서 나 또는 파트너에게 보냄
+    const oppShotKey = resolveOppShot(s.shotKey);
+    const nextTarget = Math.random() < 0.5 ? 'me' : 'partner';
+    pendingSwingAnim = { who: 'opp', type: SHOTS[oppShotKey].type, color: SHOTS[oppShotKey].color, timer: 0.38 };
+    startSegment('opp_to_near', oppShotKey, nextTarget, s.endX);
   } else {
-    sBadge.textContent = '상대: ' + scenario.shot.name;
-    sBadge.className = 'badge ' + scenario.shot.type;
+    // 내 차례면 내가 누른 버튼 사용, 파트너 차례면 랜덤 응수
+    const swingType = s.hitter === 'me' ? myChoice : (Math.random() < 0.5 ? 'drive' : 'cut');
+    const nextKey = resolveReturnShot(s.shotKey, swingType);
+    if (s.hitter === 'partner') {
+      partnerX = s.endX;
+      pendingSwingAnim = { who: 'partner', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
+    } else {
+      pendingSwingAnim = { who: 'me', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
+    }
+    startSegment('near_to_opp', nextKey, s.hitter, s.endX);
   }
 }
 
-// 1층: 배경
+function updateBadges() {
+  const turnBadge = document.getElementById('turnBadge');
+  const shotBadge = document.getElementById('shotBadge');
+  const blind = document.getElementById('blindCheck').checked;
+  if (!seg) return;
+
+  if (seg.direction === 'near_to_opp') {
+    turnBadge.textContent = seg.hitter === 'me' ? '내 타구 → 상대' : '파트너 타구 → 상대';
+    turnBadge.className = 'badge ' + seg.sh.type;
+    shotBadge.textContent = seg.sh.name;
+    shotBadge.className = 'badge ' + seg.sh.type;
+  } else {
+    turnBadge.textContent = seg.hitter === 'me' ? '내 차례! (버튼 선택)' : '파트너 차례';
+    turnBadge.className = 'badge';
+    if (blind && elapsed < seg.tBounce + 0.05) {
+      shotBadge.textContent = '상대 구질 판단 중...';
+      shotBadge.className = 'badge';
+    } else {
+      shotBadge.textContent = '상대: ' + seg.sh.name;
+      shotBadge.className = 'badge ' + seg.sh.type;
+    }
+  }
+}
+
 function drawBackground() {
   ctx.clearRect(0, 0, W, H);
-
-  // 뒤쪽 벽면
   ctx.fillStyle = '#182230';
   ctx.fillRect(0, 0, W, 145);
-
-  // 바닥
   ctx.fillStyle = '#131a24';
   ctx.fillRect(0, 145, W, H - 145);
 
-  // 거리 가이드라인
   if (document.getElementById('guideCheck').checked) {
     const g45 = project(-0.52, 1.12), g45r = project(0.52, 1.12);
     const g75 = project(-0.55, 1.24), g75r = project(0.55, 1.24);
@@ -286,7 +288,6 @@ function drawBackground() {
     ctx.restore();
   }
 
-  // 탁구대
   const tl = project(-0.5, 0), tr = project(0.5, 0);
   const bl = project(-0.5, 1), br = project(0.5, 1);
   ctx.fillStyle = '#1b4f7a';
@@ -298,13 +299,11 @@ function drawBackground() {
   ctx.closePath();
   ctx.fill(); ctx.stroke();
 
-  // 중앙선
   const ct = project(0, 0), cb = project(0, 1);
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = 'rgba(255,255,255,0.65)';
   ctx.beginPath(); ctx.moveTo(ct.x, ct.y); ctx.lineTo(cb.x, cb.y); ctx.stroke();
 
-  // 네트
   const nl = project(-0.54, 0.5, 0), nr = project(0.54, 0.5, 0);
   const nlt = project(-0.54, 0.5, NET_H), nrt = project(0.54, 0.5, NET_H);
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
@@ -317,7 +316,6 @@ function drawBackground() {
   ctx.fill(); ctx.stroke();
 }
 
-// 스윙 아크 공용 헬퍼
 function drawSwingArc(sc, isDrive, color, k) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 4.5 * sc;
@@ -345,19 +343,15 @@ function drawSwingArc(sc, isDrive, color, k) {
   ctx.fill();
 }
 
-// 2층: 상대 (프론트뷰)
-function drawOpponent(t) {
-  const s = scenario;
-  const moveTarget = (t < s.tOppHit + 0.25) ? s.oppTargetX : s.oppTargetX * 0.4;
-  oppX += (moveTarget - oppX) * 0.1;
+function drawOpponent() {
+  const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
+  oppX += (targetX - oppX) * 0.14;
 
   const p = project(oppX, -0.06, 0);
   const sc = p.scale * 1.15;
 
   ctx.save();
   ctx.translate(p.x, p.y);
-
-  // 몸통 / 머리
   ctx.fillStyle = '#334155';
   ctx.strokeStyle = '#94a3b8';
   ctx.lineWidth = 1.5;
@@ -370,11 +364,9 @@ function drawOpponent(t) {
   ctx.arc(0, -84 * sc, 16 * sc, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
 
-  const swStart = s.tOppHit - 0.28;
-  const swEnd = s.tOppHit + 0.18;
-  if (t >= swStart && t <= swEnd) {
-    const k = (t - swStart) / (swEnd - swStart);
-    drawSwingArc(sc, s.shot.type === 'drive', s.shot.color, k);
+  if (pendingSwingAnim && pendingSwingAnim.who === 'opp' && pendingSwingAnim.timer > 0) {
+    const k = 1 - (pendingSwingAnim.timer / 0.38);
+    drawSwingArc(sc, pendingSwingAnim.type === 'drive', pendingSwingAnim.color, k);
   } else {
     ctx.fillStyle = '#e11d48';
     ctx.beginPath();
@@ -384,16 +376,13 @@ function drawOpponent(t) {
   ctx.restore();
 }
 
-// 3층: 파트너 (백뷰, 반투명, 상·하회전 구분)
-function drawPartner(t) {
-  const s = scenario;
-  const p = project(s.partnerX, 1.08, 0);
-  const sc = p.scale * 0.85;
+function drawPartner() {
+  const p = project(partnerX, 1.08, 0);
+  const sc = p.scale * 0.82;
 
   ctx.save();
-  ctx.globalAlpha = 0.52;
+  ctx.globalAlpha = 0.48;
   ctx.translate(p.x, p.y);
-
   ctx.fillStyle = '#1e293b';
   ctx.strokeStyle = '#64748b';
   ctx.lineWidth = 2;
@@ -405,62 +394,38 @@ function drawPartner(t) {
   ctx.arc(0, -88 * sc, 17 * sc, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
 
-  const swStart = s.tPartnerHit - 0.18;
-  const swEnd = s.tPartnerHit + 0.18;
-  if (t >= swStart && t <= swEnd) {
-    const k = (t - swStart) / (swEnd - swStart);
-    drawSwingArc(sc, s.pShot.type === 'drive', s.pShot.color, k);
+  if (pendingSwingAnim && pendingSwingAnim.who === 'partner' && pendingSwingAnim.timer > 0) {
+    const k = 1 - (pendingSwingAnim.timer / 0.34);
+    drawSwingArc(sc, pendingSwingAnim.type === 'drive', pendingSwingAnim.color, k);
   }
   ctx.restore();
 }
 
-// 4층: 공 + 그림자 + 파문
 function getBallState(t) {
-  const s = scenario;
-  const ps = s.pShot;
-  const sh = s.shot;
+  const s = seg;
+  const sh = s.sh;
+  const zStart = s.direction === 'near_to_opp' ? 1.02 : -0.02;
+  const zEnd = s.direction === 'near_to_opp' ? -0.02 : 1.06;
 
-  // 구간 A: 파트너 타구 -> 상대 코트 바운드 (하회전 1/2/3단계 높이 반영)
-  if (t >= s.tPartnerHit && t < s.tOppBounce) {
-    const u = (t - s.tPartnerHit) / ps.flightT;
-    const x = s.partnerX + (s.oppTargetX - s.partnerX) * u;
-    const z = 0.98 + (ps.oppBounceZ - 0.98) * u;
-    const y = (1 - u) * 0.08 + Math.sin(u * Math.PI) * ps.peakH;
-    return { x, z, y: Math.max(0, y), color: ps.color };
-  }
-  // 구간 B: 상대 코트 바운드 -> 상대 라켓 임팩트
-  if (t >= s.tOppBounce && t < s.tOppHit) {
-    const u = (t - s.tOppBounce) / (s.tOppHit - s.tOppBounce);
-    const x = s.oppTargetX;
-    const z = ps.oppBounceZ + (-0.02 - ps.oppBounceZ) * u;
-    const bounceH = ps.key === 'cut_4' ? 0.36 : (ps.key === 'cut_2' ? 0.22 : 0.14);
-    const y = Math.sin(u * Math.PI * 0.65) * bounceH;
-    return { x, z, y: Math.max(0, y), color: ps.color };
-  }
-  // 구간 C: 상대 임팩트 -> 내 코트 바운드
-  if (t >= s.tOppHit && t < s.tMyBounce) {
-    const u = (t - s.tOppHit) / sh.preT;
-    const x = s.oppTargetX + (s.returnEndX - s.oppTargetX) * u * sh.bounceZ;
-    const z = -0.02 + (sh.bounceZ - (-0.02)) * u;
+  if (t < s.tBounce) {
+    const u = t / s.tBounce;
+    const x = s.startX + (s.endX - s.startX) * u * 0.72;
+    const z = zStart + (s.bounceZ - zStart) * u;
     const arch = Math.pow(Math.sin(Math.pow(u, sh.drop) * Math.PI), 0.9);
-    const y = (1 - u) * 0.11 + arch * sh.netH;
+    const y = (1 - u) * 0.10 + arch * sh.netH;
     return { x, z, y: Math.max(0, y), color: sh.color };
   }
-  // 구간 D: 내 코트 바운드 -> 내 타점
-  if (t >= s.tMyBounce && t < s.tMyHit) {
-    const u = (t - s.tMyBounce) / sh.postT;
-    const x = s.oppTargetX + (s.returnEndX - s.oppTargetX) * (sh.bounceZ + (1.08 - sh.bounceZ) * u);
-    const z = sh.bounceZ + (1.08 - sh.bounceZ) * u;
-    const y = Math.sin(u * Math.PI * 0.65) * sh.postH;
-    return { x, z, y: Math.max(0, y), color: sh.color };
-  }
-  return null;
+  const u = Math.min(1, (t - s.tBounce) / sh.postT);
+  const x = s.startX + (s.endX - s.startX) * (0.72 + 0.28 * u);
+  const z = s.bounceZ + (zEnd - s.bounceZ) * u;
+  const y = Math.sin(u * Math.PI * 0.65) * sh.postH;
+  return { x, z, y: Math.max(0, y), color: sh.color };
 }
 
 function drawBounceRing(x, z, age) {
-  if (age < 0 || age > 0.35) return;
+  if (age < 0 || age > 0.32) return;
   const p = project(x, z, 0);
-  const k = age / 0.35;
+  const k = age / 0.32;
   ctx.save();
   ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.85})`;
   ctx.lineWidth = 2;
@@ -471,14 +436,11 @@ function drawBounceRing(x, z, age) {
 }
 
 function drawBall(t) {
-  const s = scenario;
-  drawBounceRing(s.oppTargetX, s.pShot.oppBounceZ, t - s.tOppBounce);
-  const myBx = s.oppTargetX + (s.returnEndX - s.oppTargetX) * s.shot.bounceZ;
-  drawBounceRing(myBx, s.shot.bounceZ, t - s.tMyBounce);
+  const s = seg;
+  const bx = s.startX + (s.endX - s.startX) * 0.72;
+  drawBounceRing(bx, s.bounceZ, t - s.tBounce);
 
   const b = getBallState(t);
-  if (!b) return;
-
   const sh = project(b.x, b.z, 0);
   const shadowAlpha = Math.max(0.10, 0.55 - b.y * 1.1);
   ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
@@ -510,51 +472,55 @@ function drawBall(t) {
 }
 
 function checkSounds(t) {
-  const s = scenario;
-  const fire = (id, cond, freq, vol) => {
-    if (cond && !playedEvents.has(id)) {
-      playedEvents.add(id);
-      beep(freq, 0.045, vol);
-    }
-  };
-  fire('pHit', t >= s.tPartnerHit, s.pShot.type === 'drive' ? 460 : 580, 0.09);
-  fire('oB', t >= s.tOppBounce, 900, 0.06);
-  fire('oHit', t >= s.tOppHit, s.shot.type === 'drive' ? 420 : 620, 0.14);
-  fire('mB', t >= s.tMyBounce, 1050, 0.12);
+  if (t >= seg.tBounce && !playedEvents.has('b')) {
+    playedEvents.add('b');
+    beep(seg.direction === 'opp_to_near' ? 1050 : 880, 0.045, 0.11);
+  }
+  if (t >= 0.01 && !playedEvents.has('h')) {
+    playedEvents.add('h');
+    beep(seg.sh.type === 'drive' ? 420 : 620, 0.045, 0.12);
+  }
 }
 
 function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (playing && scenario) {
+  if (playing && seg) {
     const speed = parseFloat(document.getElementById('speedSelect').value);
     elapsed += dt * speed;
+    if (pendingSwingAnim) pendingSwingAnim.timer -= dt * speed;
     checkSounds(elapsed);
     updateBadges();
-    if (elapsed >= scenario.tEnd) newRally();
+    if (elapsed >= seg.tHitEnd) advanceRally();
   }
 
   drawBackground();
-  if (scenario) {
-    drawOpponent(elapsed);
-    drawPartner(elapsed);
+  if (seg) {
+    drawOpponent();
+    drawPartner();
     drawBall(elapsed);
   }
 
   requestAnimationFrame(loop);
 }
 
+// 버튼 및 키보드 이벤트
+document.getElementById('btnDrive').addEventListener('click', () => setMyChoice('drive'));
+document.getElementById('btnCut').addEventListener('click', () => setMyChoice('cut'));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') setMyChoice('drive');
+  if (e.key === 'ArrowRight') setMyChoice('cut');
+});
 document.getElementById('toggleBtn').addEventListener('click', (e) => {
   playing = !playing;
   e.target.textContent = playing ? '일시정지' : '재생';
 });
-document.getElementById('nextBtn').addEventListener('click', () => newRally());
-document.getElementById('partnerMode').addEventListener('change', () => newRally());
-document.getElementById('modeSelect').addEventListener('change', () => newRally());
+document.getElementById('nextBtn').addEventListener('click', () => startNewRally());
 document.getElementById('blindCheck').addEventListener('change', () => updateBadges());
 
-newRally();
+setMyChoice('drive');
+startNewRally();
 requestAnimationFrame(loop);
 </script>
 </body>
