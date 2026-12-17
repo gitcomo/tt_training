@@ -97,12 +97,15 @@ const W = 800, H = 500;
 const NET_H = 0.11;
 
 // 거리선 깊이(z) 기준
-const Z_45 = 1.10;
-const Z_75 = 1.30;
-const Z_100 = 1.50;
+const Z_45 = 1.12;
+const Z_75 = 1.24;
+const Z_100 = 1.36;
 
+// 상대방 거리(z) 기준 (음수일수록 테이블에서 멀어짐)
+const OPP_Z_45 = -0.05;
+const OPP_Z_75 = -0.17;
+const OPP_Z_100 = -0.29;
 
- 
 const SHOTS = {
   shortCut:   { name: '짧은 하회전',   type: 'cut',   color: '#38bdf8', bounceZ: 0.65, netH: 0.13, preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
   longCut:    { name: '긴 하회전',     type: 'cut',   color: '#38bdf8', bounceZ: 0.89, netH: 0.11, preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
@@ -113,17 +116,24 @@ const SHOTS = {
   powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
 
-// 구질별 파트너 목표 거리선 반환
+// 구질별 내 코트 쪽(나/파트너/공 도착) 목표 거리선
 function getTargetZForShot(shotKey) {
   if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_4') return Z_45;
   if (shotKey === 'powerDrive') return Z_100;
   return Z_75; // midDrive, loopDrive, cut_2
 }
 
+// 구질별 상대방 쪽(상대/공 도착) 목표 거리
+function getOppZForShot(shotKey) {
+  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_4') return OPP_Z_45;
+  if (shotKey === 'powerDrive') return OPP_Z_100;
+  return OPP_Z_75; // midDrive, loopDrive, cut_2
+}
+
 function project(x, z, y = 0) {
-  const topY = 115, botY = 335; // 테이블을 위쪽(상대 쪽)으로 60px 이동, 100cm 구역 확보
+  const topY = 120, botY = 350; // 뒤쪽 100cm와 앞쪽 상대 후퇴 공간 확보
   const topW = 270, botW = 610;
-  const pz = z >= 0 ? Math.pow(z, 1.12) : z * 1.0; // 원근 곡률 완화 (거리선 간격 균일화)
+  const pz = z >= 0 ? Math.pow(z, 1.15) : z * 1.0;
   const sy = topY + (botY - topY) * pz;
   const widthAtZ = topW + (botW - topW) * pz;
   const sx = W / 2 + x * widthAtZ;
@@ -131,8 +141,6 @@ function project(x, z, y = 0) {
   return { x: sx, y: sy - y * 220 * scale, scale };
 }
 
-
- 
 let audioCtx = null;
 function beep(freq, dur = 0.05, vol = 0.12) {
   if (!document.getElementById('soundCheck').checked) return;
@@ -154,6 +162,8 @@ let lastTime = performance.now();
 let seg = null;
 let elapsed = 0;
 let oppX = 0;
+let oppZ = OPP_Z_45;
+let oppTargetZ = OPP_Z_45;
 let partnerX = -0.25;
 let partnerZ = Z_75;
 let partnerTargetZ = Z_75;
@@ -190,21 +200,28 @@ function setWaitingUI(isWaiting) {
   document.getElementById('btnCut').classList.toggle('pulse', isWaiting);
 }
 
-function startSegment(direction, shotKey, hitter, startX) {
+function startSegment(direction, shotKey, hitter, startX, startZ = null) {
   const sh = SHOTS[shotKey];
   const endX = (Math.random() - 0.5) * 0.68;
   const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
 
-  // 상대가 파트너에게 칠 때 구질에 맞춰 파트너 목표 거리선 갱신
-  if (direction === 'opp_to_near' && hitter === 'partner') {
-    partnerTargetZ = getTargetZForShot(shotKey);
-  } else if (direction === 'near_to_opp' && hitter === 'partner') {
-    partnerTargetZ = getTargetZForShot(shotKey);
+  // 공의 출발·도착 Z 좌표를 거리선 기준과 일치시킴
+  let zStart, zEnd;
+  if (direction === 'near_to_opp') {
+    zStart = startZ !== null ? startZ : (hitter === 'partner' ? partnerZ : Z_75);
+    oppTargetZ = getOppZForShot(shotKey);
+    zEnd = oppTargetZ;
+  } else {
+    zStart = startZ !== null ? startZ : oppZ;
+    zEnd = getTargetZForShot(shotKey);
+    if (hitter === 'partner') {
+      partnerTargetZ = zEnd;
+    }
   }
 
   seg = {
     direction, shotKey, sh, hitter,
-    startX, endX, bounceZ,
+    startX, endX, bounceZ, zStart, zEnd,
     tBounce: sh.preT,
     tHitEnd: sh.preT + sh.postT
   };
@@ -221,7 +238,9 @@ function startNewRally() {
   partnerX = (Math.random() - 0.5) * 0.55;
   partnerTargetZ = getTargetZForShot(firstKey);
   partnerZ = partnerTargetZ;
-  startSegment('near_to_opp', firstKey, 'partner', partnerX);
+  oppTargetZ = getOppZForShot(firstKey);
+  oppZ = oppTargetZ;
+  startSegment('near_to_opp', firstKey, 'partner', partnerX, partnerZ);
 }
 
 function executeMySwing(swingType) {
@@ -229,7 +248,7 @@ function executeMySwing(swingType) {
   const nextKey = resolveReturnShot(seg.shotKey, swingType);
   pendingSwingAnim = { who: 'me', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
   setWaitingUI(false);
-  startSegment('near_to_opp', nextKey, 'me', seg.endX);
+  startSegment('near_to_opp', nextKey, 'me', seg.endX, seg.zEnd);
 }
 
 function advanceRally() {
@@ -238,7 +257,7 @@ function advanceRally() {
     const oppShotKey = resolveOppShot(s.shotKey);
     const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
     pendingSwingAnim = { who: 'opp', type: SHOTS[oppShotKey].type, color: SHOTS[oppShotKey].color, timer: 0.38 };
-    startSegment('opp_to_near', oppShotKey, nextTarget, s.endX);
+    startSegment('opp_to_near', oppShotKey, nextTarget, s.endX, oppZ);
   } else {
     if (s.hitter === 'me') {
       elapsed = s.tHitEnd;
@@ -250,7 +269,7 @@ function advanceRally() {
     const nextKey = resolveReturnShot(s.shotKey, swingType);
     partnerX = s.endX;
     pendingSwingAnim = { who: 'partner', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
-    startSegment('near_to_opp', nextKey, 'partner', s.endX);
+    startSegment('near_to_opp', nextKey, 'partner', s.endX, partnerZ);
   }
 }
 
@@ -288,9 +307,9 @@ function updateBadges() {
 
 function drawBackground() {
   ctx.fillStyle = '#182230';
-  ctx.fillRect(0, 0, W, 145);
+  ctx.fillRect(0, 0, W, 120);
   ctx.fillStyle = '#131a24';
-  ctx.fillRect(0, 145, W, H - 145);
+  ctx.fillRect(0, 120, W, H - 120);
 
   if (document.getElementById('guideCheck').checked) {
     const lines = [
@@ -371,8 +390,10 @@ function drawSwingArc(sc, isDrive, color, k) {
 function drawOpponent() {
   const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
   oppX += (targetX - oppX) * 0.14;
+  // 구질에 따라 상대방도 전후 거리 이동
+  oppZ += (oppTargetZ - oppZ) * 0.14;
 
-  const p = project(oppX, -0.06, 0);
+  const p = project(oppX, oppZ, 0);
   const sc = p.scale * 1.15;
 
   ctx.save();
@@ -402,7 +423,6 @@ function drawOpponent() {
 }
 
 function drawPartner() {
-  // 구질에 따른 목표 거리선(45 / 75 / 100cm)으로 부드럽게 이동
   partnerZ += (partnerTargetZ - partnerZ) * 0.14;
 
   const p = project(partnerX, partnerZ, 0);
@@ -432,20 +452,18 @@ function drawPartner() {
 function getBallState(t) {
   const s = seg;
   const sh = s.sh;
-  const zStart = s.direction === 'near_to_opp' ? 1.02 : -0.02;
-  const zEnd = s.direction === 'near_to_opp' ? -0.02 : 1.06;
 
   if (t < s.tBounce) {
     const u = t / s.tBounce;
     const x = s.startX + (s.endX - s.startX) * u * 0.72;
-    const z = zStart + (s.bounceZ - zStart) * u;
+    const z = s.zStart + (s.bounceZ - s.zStart) * u;
     const arch = Math.pow(Math.sin(Math.pow(u, sh.drop) * Math.PI), 0.9);
     const y = (1 - u) * 0.10 + arch * sh.netH;
     return { x, z, y: Math.max(0, y), color: sh.color };
   }
   const u = Math.min(1, (t - s.tBounce) / sh.postT);
   const x = s.startX + (s.endX - s.startX) * (0.72 + 0.28 * u);
-  const z = s.bounceZ + (zEnd - s.bounceZ) * u;
+  const z = s.bounceZ + (s.zEnd - s.bounceZ) * u;
   const y = Math.sin(u * Math.PI * 0.65) * sh.postH;
   return { x, z, y: Math.max(0, y), color: sh.color };
 }
