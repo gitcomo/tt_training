@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>탁구 구질·타이밍 반응 시뮬레이터</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #11161d; color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 16px; min-height: 100vh;
+  }
+  .wrap { width: 100%; max-width: 760px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  h1 { font-size: 1.05rem; font-weight: 600; }
+  .badge {
+    font-size: 0.9rem; font-weight: 700; padding: 4px 12px; border-radius: 999px;
+    background: #212a36; color: #8b949e; min-width: 120px; text-align: center;
+  }
+  .badge.cut { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+  .badge.drive { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
+  canvas {
+    width: 100%; aspect-ratio: 16 / 10;
+    background: #0d1218; border: 1px solid #26303d; border-radius: 10px;
+    display: block;
+  }
+  .controls {
+    margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: center; justify-content: space-between;
+    background: #18202a; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid #26303d; font-size: 0.85rem;
+  }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select {
+    background: #232f3e; color: #e6edf3; border: 1px solid #35455a;
+    border-radius: 6px; padding: 6px 10px; font-size: 0.85rem; cursor: pointer;
+  }
+  button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
+  button:hover { filter: brightness(1.1); }
+  label { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #cbd5e1; }
+  .hint { margin-top: 8px; font-size: 0.78rem; color: #8b949e; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>탁구 구질·타이밍 반응 시뮬레이터</h1>
+    <div id="shotBadge" class="badge">대기 중</div>
+  </header>
+
+  <canvas id="court" width="800" height="500"></canvas>
+
+  <div class="controls">
+    <div class="group">
+      <button id="toggleBtn" class="primary">일시정지</button>
+      <button id="nextBtn">다음 랠리</button>
+      <select id="modeSelect">
+        <option value="random">랜덤 (4구질)</option>
+        <option value="shortCut">짧은 하회전만</option>
+        <option value="longCut">긴 하회전만</option>
+        <option value="loopDrive">루프 드라이브만</option>
+        <option value="powerDrive">파워 드라이브만</option>
+      </select>
+      <select id="speedSelect">
+        <option value="0.4">0.4x 슬로우</option>
+        <option value="0.6">0.6x</option>
+        <option value="0.8">0.8x</option>
+        <option value="1.0" selected>1.0x 실전</option>
+      </select>
+    </div>
+    <div class="group">
+      <label><input type="checkbox" id="blindCheck" checked> 라벨 숨김(블라인드)</label>
+      <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75cm)</label>
+      <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
+    </div>
+  </div>
+
+  <p class="hint">
+    * <b>파트너(가까운 쪽 반투명 백뷰)</b>가 공을 넘기면 <b>상대(먼 쪽 프론트뷰)</b>가 이동 후 스윙합니다.<br>
+    * 스윙 아크: <span style="color:#38bdf8">파란색(위→아래) = 하회전(커트)</span> / <span style="color:#fb923c">주황색(아래→위) = 상회전(드라이브)</span>
+  </p>
+</div>
+
+<script>
+const canvas = document.getElementById('court');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// 구질 프리셋 (z: 0=상대 엔드라인, 0.5=네트, 1.0=내 엔드라인)
+const PRESETS = {
+  shortCut: {
+    name: '짧은 하회전', type: 'cut', color: '#38bdf8',
+    bounceZ: 0.65, netH: 0.14, preT: 0.52, postT: 0.62, postH: 0.11, drop: 0.85
+  },
+  longCut: {
+    name: '긴 하회전', type: 'cut', color: '#38bdf8',
+    bounceZ: 0.90, netH: 0.10, preT: 0.48, postT: 0.52, postH: 0.10, drop: 0.90
+  },
+  loopDrive: {
+    name: '루프 드라이브', type: 'drive', color: '#fb923c',
+    bounceZ: 0.81, netH: 0.30, preT: 0.54, postT: 0.30, postH: 0.25, drop: 1.75
+  },
+  powerDrive: {
+    name: '파워 드라이브', type: 'drive', color: '#fb923c',
+    bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30
+  }
+};
+const PRESET_KEYS = Object.keys(PRESETS);
+
+// 원근 투영: x(-0.5~0.5), z(0=상대끝~1=내끝), y(높이, 0=테이블면)
+function project(x, z, y = 0) {
+  const topY = 145, botY = 395;
+  const topW = 280, botW = 640;
+  const pz = Math.pow(z, 1.25); // 깊이 원근감
+  const sy = topY + (botY - topY) * pz;
+  const widthAtZ = topW + (botW - topW) * pz;
+  const sx = W / 2 + x * widthAtZ;
+  const scale = 0.55 + 0.75 * pz;
+  return { x: sx, y: sy - y * 240 * scale, scale };
+}
+
+// 간단한 효과음 (Web Audio)
+let audioCtx = null;
+function beep(freq, dur = 0.05, vol = 0.12) {
+  if (!document.getElementById('soundCheck').checked) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.frequency.value = freq;
+  osc.type = 'triangle';
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+
+// 시나리오 상태
+let playing = true;
+let lastTime = performance.now();
+let scenario = null;
+let elapsed = 0;
+let oppX = 0; // 상대 현재 x (부드럽게 이동)
+let trail = [];
+let playedEvents = new Set();
+
+function pickShot() {
+  const mode = document.getElementById('modeSelect').value;
+  const key = mode === 'random' ? PRESET_KEYS[Math.floor(Math.random() * PRESET_KEYS.length)] : mode;
+  return PRESETS[key];
+}
+
+function newRally() {
+  const shot = pickShot();
+  const partnerX = (Math.random() - 0.5) * 0.65;
+  const oppTargetX = (Math.random() - 0.5) * 0.68;
+  const returnEndX = (Math.random() - 0.5) * 0.68;
+
+  // Phase 시간 정의 (초)
+  const tPartnerHit = 0.25;
+  const tOppBounce = tPartnerHit + 0.42;
+  const tOppHit = tOppBounce + 0.30;
+  const tMyBounce = tOppHit + shot.preT;
+  const tMyHit = tMyBounce + shot.postT;
+  const tEnd = tMyHit + 0.55;
+
+  scenario = {
+    shot, partnerX, oppTargetX, returnEndX,
+    tPartnerHit, tOppBounce, tOppHit, tMyBounce, tMyHit, tEnd
+  };
+  elapsed = 0;
+  trail = [];
+  playedEvents.clear();
+  updateBadge();
+}
+
+function updateBadge() {
+  const badge = document.getElementById('shotBadge');
+  const blind = document.getElementById('blindCheck').checked;
+  if (!scenario) return;
+  if (blind && elapsed < scenario.tMyBounce + 0.05) {
+    badge.textContent = '구질 판단 중...';
+    badge.className = 'badge';
+  } else {
+    badge.textContent = scenario.shot.name;
+    badge.className = 'badge ' + scenario.shot.type;
+  }
+}
+
+// 1층: 배경(탁구대, 네트, 거리선)
+function drawBackground() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 바닥
+  ctx.fillStyle = '#131a24';
+  ctx.fillRect(0, 145, W, H - 145);
+
+  // 거리 가이드라인 (엔드라인 뒤 45cm / 75cm)
+  if (document.getElementById('guideCheck').checked) {
+    const g45 = project(-0.52, 1.12);
+    const g45r = project(0.52, 1.12);
+    const g75 = project(-0.55, 1.24);
+    const g75r = project(0.55, 1.24);
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.lineWidth = 1.5;
+
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.beginPath(); ctx.moveTo(g45.x, g45.y); ctx.lineTo(g45r.x, g45r.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.8)';
+    ctx.font = '11px sans-serif';
+    ctx.fillText('45~50cm (짧은 커트)', g45.x + 4, g45.y - 4);
+
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
+    ctx.beginPath(); ctx.moveTo(g75.x, g75.y); ctx.lineTo(g75r.x, g75r.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.8)';
+    ctx.fillText('75cm (중립/드라이브)', g75.x + 4, g75.y - 4);
+    ctx.restore();
+  }
+
+  // 탁구대 상판
+  const tl = project(-0.5, 0), tr = project(0.5, 0);
+  const bl = project(-0.5, 1), br = project(0.5, 1);
+  ctx.fillStyle = '#1b4f7a';
+  ctx.strokeStyle = '#e6edf3';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y);
+  ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // 중앙선
+  const ct = project(0, 0), cb = project(0, 1);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.beginPath(); ctx.moveTo(ct.x, ct.y); ctx.lineTo(cb.x, cb.y); ctx.stroke();
+
+  // 네트
+  const nl = project(-0.54, 0.5, 0), nr = project(0.54, 0.5, 0);
+  const nlt = project(-0.54, 0.5, 0.11), nrt = project(0.54, 0.5, 0.11);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(nl.x, nl.y); ctx.lineTo(nr.x, nr.y);
+  ctx.lineTo(nrt.x, nrt.y); ctx.lineTo(nlt.x, nlt.y);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+}
+
+// 2층: 상대 (프론트뷰, 단순 실루엣 + 명확한 커트/드라이브 스윙)
+function drawOpponent(t) {
+  const s = scenario;
+  // 공의 목표 x로 부드럽게 이동
+  const moveTarget = (t < s.tOppHit + 0.25) ? s.oppTargetX : s.oppTargetX * 0.4;
+  oppX += (moveTarget - oppX) * 0.1;
+
+  const p = project(oppX, -0.06, 0);
+  const sc = p.scale;
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+
+  // 몸통 / 머리 (프론트뷰)
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-24 * sc, -66 * sc, 48 * sc, 56 * sc, 10 * sc);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#475569';
+  ctx.beginPath();
+  ctx.arc(0, -84 * sc, 16 * sc, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  // 스윙 애니메이션 진행도 (임팩트 전 0.28s ~ 후 0.18s)
+  const swStart = s.tOppHit - 0.28;
+  const swEnd = s.tOppHit + 0.18;
+  let k = 0;
+  let active = false;
+  if (t >= swStart && t <= swEnd) {
+    k = (t - swStart) / (swEnd - swStart);
+    active = true;
+  }
+
+  const isDrive = s.shot.type === 'drive';
+  const swingColor = isDrive ? '#fb923c' : '#38bdf8';
+
+  // 스윙 아크 (임팩트 직전부터 선명하게 표시)
+  if (active) {
+    ctx.strokeStyle = swingColor;
+    ctx.lineWidth = 4 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (isDrive) {
+      // 아래 -> 위 (상회전)
+      const a0 = Math.PI * 0.35;
+      const a1 = a0 - Math.PI * 0.85 * k;
+      ctx.arc(10 * sc, -42 * sc, 44 * sc, a0, a1, true);
+    } else {
+      // 위 -> 아래 (하회전)
+      const a0 = -Math.PI * 0.35;
+      const a1 = a0 + Math.PI * 0.65 * k;
+      ctx.arc(12 * sc, -46 * sc, 40 * sc, a0, a1, false);
+    }
+    ctx.stroke();
+
+    // 라켓 헤드 위치
+    const ang = isDrive
+      ? Math.PI * 0.35 - Math.PI * 0.85 * k
+      : -Math.PI * 0.35 + Math.PI * 0.65 * k;
+    const rx = (isDrive ? 10 : 12) * sc + Math.cos(ang) * 42 * sc;
+    const ry = (isDrive ? -42 : -46) * sc + Math.sin(ang) * 42 * sc;
+    ctx.fillStyle = swingColor;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry, 10 * sc, 12 * sc, isDrive ? -0.35 : 0.75, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // 대기 라켓
+    ctx.fillStyle = '#e11d48';
+    ctx.beginPath();
+    ctx.ellipse(30 * sc, -44 * sc, 8 * sc, 10 * sc, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// 3층: 파트너 (백뷰, 반투명 실루엣)
+function drawPartner(t) {
+  const s = scenario;
+  const p = project(s.partnerX, 1.08, 0);
+  const sc = p.scale * 0.85;
+
+  ctx.save();
+  ctx.globalAlpha = 0.48;
+  ctx.translate(p.x, p.y);
+
+  // 등/어깨 (백뷰)
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-28 * sc, -70 * sc, 56 * sc, 62 * sc, 12 * sc);
+  ctx.fill(); ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(0, -88 * sc, 17 * sc, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  // 파트너 스윙 (간단한 밀기/커트 아크)
+  const swStart = s.tPartnerHit - 0.16;
+  const swEnd = s.tPartnerHit + 0.16;
+  if (t >= swStart && t <= swEnd) {
+    const k = (t - swStart) / (swEnd - swStart);
+    ctx.strokeStyle = '#a3e635';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(20 * sc, -48 * sc, 36 * sc, Math.PI * 0.3, Math.PI * (0.3 - 0.55 * k), true);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 4층: 공 + 그림자 + 궤적 꼬리 + 바운드 파문
+function getBallState(t) {
+  const s = scenario;
+  const sh = s.shot;
+
+  // 구간 A: 파트너 타구 -> 상대 코트 바운드
+  if (t >= s.tPartnerHit && t < s.tOppBounce) {
+    const u = (t - s.tPartnerHit) / (s.tOppBounce - s.tPartnerHit);
+    const x = s.partnerX + (s.oppTargetX - s.partnerX) * u;
+    const z = 0.98 + (0.22 - 0.98) * u;
+    const y = Math.sin(u * Math.PI) * 0.22 + 0.08 * (1 - u);
+    return { x, z, y, color: '#ffffff' };
+  }
+  // 구간 B: 상대 코트 바운드 -> 상대 라켓 임팩트
+  if (t >= s.tOppBounce && t < s.tOppHit) {
+    const u = (t - s.tOppBounce) / (s.tOppHit - s.tOppBounce);
+    const x = s.oppTargetX;
+    const z = 0.22 + (-0.02 - 0.22) * u;
+    const y = Math.sin(u * Math.PI * 0.6) * 0.15;
+    return { x, z, y, color: '#ffffff' };
+  }
+  // 구간 C: 상대 임팩트 -> 내 코트 바운드 (구질별 핵심 궤적)
+  if (t >= s.tOppHit && t < s.tMyBounce) {
+    const u = (t - s.tOppHit) / sh.preT;
+    const x = s.oppTargetX + (s.returnEndX - s.oppTargetX) * u * (sh.bounceZ / 1.0);
+    const z = -0.02 + (sh.bounceZ - (-0.02)) * u;
+    // dropFactor로 정점 이후 급락(루프 드라이브) vs 평탄(커트) 표현
+    const arch = Math.pow(Math.sin(Math.pow(u, sh.drop) * Math.PI), 0.9);
+    const y = (1 - u) * 0.11 + arch * sh.netH;
+    return { x, z, y: Math.max(0, y), color: sh.color };
+  }
+  // 구간 D: 내 코트 바운드 -> 내 타점
+  if (t >= s.tMyBounce && t < s.tMyHit) {
+    const u = (t - s.tMyBounce) / sh.postT;
+    const x = s.oppTargetX + (s.returnEndX - s.oppTargetX) * (sh.bounceZ + (1.08 - sh.bounceZ) * u);
+    const z = sh.bounceZ + (1.08 - sh.bounceZ) * u;
+    const y = Math.sin(u * Math.PI * 0.65) * sh.postH;
+    return { x, z, y: Math.max(0, y), color: sh.color };
+  }
+  return null;
+}
+
+function drawBounceRing(x, z, age) {
+  if (age < 0 || age > 0.35) return;
+  const p = project(x, z, 0);
+  const k = age / 0.35;
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.85})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, (8 + 26 * k) * p.scale, (4 + 10 * k) * p.scale, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBall(t) {
+  const s = scenario;
+  // 바운드 파문
+  drawBounceRing(s.oppTargetX, 0.22, t - s.tOppBounce);
+  const myBx = s.oppTargetX + (s.returnEndX - s.oppTargetX) * s.shot.bounceZ;
+  drawBounceRing(myBx, s.shot.bounceZ, t - s.tMyBounce);
+
+  const b = getBallState(t);
+  if (!b) return;
+
+  // 바닥 그림자 (높이·낙하점 파악용 핵심)
+  const sh = project(b.x, b.z, 0);
+  const shadowAlpha = Math.max(0.12, 0.55 - b.y * 1.4);
+  ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
+  ctx.beginPath();
+  ctx.ellipse(sh.x, sh.y, 7 * sh.scale, 3.2 * sh.scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 공 궤적 잔상
+  const p = project(b.x, b.z, b.y);
+  trail.push({ x: p.x, y: p.y, color: b.color });
+  if (trail.length > 16) trail.shift();
+
+  for (let i = 1; i < trail.length; i++) {
+    ctx.strokeStyle = trail[i].color;
+    ctx.globalAlpha = (i / trail.length) * 0.55;
+    ctx.lineWidth = (i / trail.length) * 5;
+    ctx.beginPath();
+    ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+    ctx.lineTo(trail[i].x, trail[i].y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // 공 본체
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = b.color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, 7 * p.scale, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+}
+
+function checkSounds(t) {
+  const s = scenario;
+  const fire = (id, cond, freq, vol) => {
+    if (cond && !playedEvents.has(id)) {
+      playedEvents.add(id);
+      beep(freq, 0.045, vol);
+    }
+  };
+  fire('pHit', t >= s.tPartnerHit, 520, 0.08);
+  fire('oB', t >= s.tOppBounce, 900, 0.06);
+  fire('oHit', t >= s.tOppHit, s.shot.type === 'drive' ? 420 : 620, 0.14);
+  fire('mB', t >= s.tMyBounce, 1050, 0.12);
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (playing && scenario) {
+    const speed = parseFloat(document.getElementById('speedSelect').value);
+    elapsed += dt * speed;
+    checkSounds(elapsed);
+    updateBadge();
+    if (elapsed >= scenario.tEnd) newRally();
+  }
+
+  // 레이어 순서대로 그리기
+  drawBackground();
+  if (scenario) {
+    drawOpponent(elapsed);
+    drawPartner(elapsed);
+    drawBall(elapsed);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// UI 이벤트
+document.getElementById('toggleBtn').addEventListener('click', (e) => {
+  playing = !playing;
+  e.target.textContent = playing ? '일시정지' : '재생';
+});
+document.getElementById('nextBtn').addEventListener('click', () => newRally());
+document.getElementById('modeSelect').addEventListener('change', () => newRally());
+document.getElementById('blindCheck').addEventListener('change', () => updateBadge());
+
+newRally();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
