@@ -2,97 +2,103 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>탁구 랠리 스텝·구질 시뮬레이터 (가로뷰)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>탁구 랠리 스텝·구질 시뮬레이터</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: #0f151c; color: #e6edf3;
+    background: #11161d; color: #e6edf3;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     display: flex; flex-direction: column; align-items: center;
-    padding: 8px 12px; min-height: 100vh;
+    padding: 14px; min-height: 100vh;
   }
-  .wrap { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 8px; }
+  .wrap { width: 100%; max-width: 780px; }
   header {
     display: flex; justify-content: space-between; align-items: center;
-    gap: 8px; flex-wrap: wrap;
+    margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
   }
-  h1 { font-size: 0.95rem; font-weight: 600; }
+  h1 { font-size: 1.05rem; font-weight: 600; }
   .badges { display: flex; gap: 6px; flex-wrap: wrap; }
   .badge {
-    font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px;
-    background: #212a36; color: #94a3b8;
+    font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    background: #212a36; color: #94a3b8; text-align: center;
   }
   .badge.cut { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
   .badge.drive { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
-  .badge.hold { background: rgba(250, 204, 21, 0.22); color: #facc15; }
-
+  .badge.wait { background: rgba(250, 204, 21, 0.22); color: #facc15; }
   canvas {
-    width: 100%; height: auto; aspect-ratio: 21 / 9;
+    width: 100%; aspect-ratio: 16 / 10;
     background: #0d1218; border: 1px solid #26303d; border-radius: 10px;
     display: block;
   }
-
-  .action-row {
-    display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: stretch;
+  .swing-bar {
+    margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
   }
   .swing-btn {
-    padding: 12px 10px; font-size: 0.98rem; font-weight: 700; border-radius: 10px;
-    border: 2px solid transparent; cursor: pointer; transition: transform 0.08s, opacity 0.15s;
+    padding: 15px 12px; font-size: 1rem; font-weight: 700; border-radius: 10px;
+    border: 2px solid transparent; cursor: pointer; transition: transform 0.08s, box-shadow 0.15s;
   }
   .swing-btn:active { transform: scale(0.97); }
   .swing-btn.drive { background: #c2410c; border-color: #fb923c; color: #fff; }
   .swing-btn.cut { background: #0369a1; border-color: #38bdf8; color: #fff; }
-  .swing-btn.ready { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.7); }
-
+  .swing-btn.pulse { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.75); }
   .controls {
-    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-    background: #18202a; padding: 6px 10px; border-radius: 8px;
-    border: 1px solid #26303d; font-size: 0.78rem;
+    margin-top: 10px; display: flex; flex-direction: column; gap: 8px;
+    background: #18202a; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid #26303d; font-size: 0.84rem;
   }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   button.util, select {
     background: #232f3e; color: #e6edf3; border: 1px solid #35455a;
-    border-radius: 6px; padding: 6px 9px; font-size: 0.78rem; cursor: pointer;
+    border-radius: 6px; padding: 6px 10px; font-size: 0.82rem; cursor: pointer;
   }
   button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
-  label { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #cbd5e1; }
-  .hint { font-size: 0.74rem; color: #8b949e; line-height: 1.4; }
+  label { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #cbd5e1; font-size: 0.82rem; }
+  .hint { margin-top: 8px; font-size: 0.78rem; color: #8b949e; line-height: 1.5; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>탁구 랠리 시뮬레이터 (가로 사이드뷰)</h1>
+    <h1>탁구 랠리 스텝·구질 시뮬레이터</h1>
     <div class="badges">
       <div id="turnBadge" class="badge">대기</div>
-      <div id="shotBadge" class="badge">구질</div>
+      <div id="shotBadge" class="badge">상대 구질</div>
     </div>
   </header>
 
-  <canvas id="court" width="980" height="420"></canvas>
+  <canvas id="court" width="800" height="500"></canvas>
 
-  <div class="action-row">
+  <div class="swing-bar">
     <button id="btnDrive" class="swing-btn drive">상회전 스윙 (←)</button>
     <button id="btnCut" class="swing-btn cut">하회전 스윙 (→)</button>
-    <button id="nextBtn" class="util">새 랠리</button>
   </div>
 
   <div class="controls">
-    <button id="toggleBtn" class="util primary">일시정지</button>
-    <select id="speedSelect">
-      <option value="0.4">0.4x 슬로우</option>
-      <option value="0.6">0.6x</option>
-      <option value="0.8">0.8x</option>
-      <option value="1.0" selected>1.0x 실전</option>
-    </select>
-    <label><input type="checkbox" id="blindCheck" checked> 상대 구질 숨김</label>
-    <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75cm)</label>
-    <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
+    <div class="row">
+      <div class="group">
+        <button id="toggleBtn" class="util primary">일시정지</button>
+        <button id="nextBtn" class="util">새 랠리</button>
+        <select id="speedSelect">
+          <option value="0.4">0.4x 슬로우</option>
+          <option value="0.6">0.6x</option>
+          <option value="0.8">0.8x</option>
+          <option value="1.0" selected>1.0x 실전</option>
+        </select>
+      </div>
+      <div class="group">
+        <label><input type="checkbox" id="blindCheck" checked> 상대 구질 숨김</label>
+        <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75cm)</label>
+        <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
+      </div>
+    </div>
   </div>
 
   <p class="hint">
-    * <b>내 차례</b>에 공이 타점에 오면 <b>자동 홀딩</b>됩니다. 상회전/하회전 버튼(또는 ← / → 키)을 누르면 타구가 출발합니다.<br>
-    * 규칙: 상대 <b>상회전(루프/중간/파워)</b>→상회전=중간 드라이브 / 하회전=4배 높이 하회전 · 상대 <b>하회전</b>→상회전=루프 / 하회전=긴 커트
+    * 내 차례에 공이 도착하면 <b>버튼을 누르기 전까지 화면이 홀딩(대기)</b>됩니다. 버튼(또는 키보드 <b>← / →</b>)을 누르면 즉시 스윙합니다.<br>
+    * 규칙: <b>루프/중간/파워 드라이브</b>→상회전=중간 드라이브 / 하회전=4배 높이 하회전 · <b>하회전</b>→상회전=루프 / 하회전=긴 커트<br>
+    * 높이 연동: 하회전 <b>네트 2개</b>→상대 <b>중간 드라이브</b> / <b>네트 4개</b>→상대 <b>파워 드라이브</b>
   </p>
 </div>
 
@@ -100,26 +106,28 @@
 const canvas = document.getElementById('court');
 const ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
+const NET_H = 0.11;
 
-// 테이블 사이드뷰 좌표 기준
-const TABLE_LEFT = 190;
-const TABLE_RIGHT = 790;
-const TABLE_W = TABLE_RIGHT - TABLE_LEFT; // 600px (274cm 기준 약 2.19px/cm)
-const TABLE_Y = 320;
-const NET_X = (TABLE_LEFT + TABLE_RIGHT) / 2;
-const NET_H_PX = 34; // 네트 높이 기준(1배)
-const PX_PER_NET = NET_H_PX;
-
-// 구질 프리셋 (bRatio: 네트 기준 바운드 깊이 0=네트, 1=엔드라인)
 const SHOTS = {
-  shortCut:   { name: '짧은 하회전',   type: 'cut',   color: '#38bdf8', bRatio: 0.28, netMult: 1.25, preT: 0.52, postT: 0.58, postH: 1.05, drop: 0.85 },
-  longCut:    { name: '긴 하회전',     type: 'cut',   color: '#38bdf8', bRatio: 0.82, netMult: 1.05, preT: 0.48, postT: 0.50, postH: 1.05, drop: 0.90 },
-  cut_2:      { name: '하회전(네트×2)', type: 'cut',   color: '#38bdf8', bRatio: 0.62, netMult: 2.00, preT: 0.52, postT: 0.48, postH: 1.65, drop: 0.90 },
-  cut_4:      { name: '하회전(네트×4)', type: 'cut',   color: '#38bdf8', bRatio: 0.70, netMult: 4.00, preT: 0.68, postT: 0.50, postH: 2.75, drop: 0.95 },
-  loopDrive:  { name: '루프 드라이브', type: 'drive', color: '#fb923c', bRatio: 0.66, netMult: 2.65, preT: 0.54, postT: 0.32, postH: 2.15, drop: 1.75 },
-  midDrive:   { name: '중간 드라이브', type: 'drive', color: '#fb923c', bRatio: 0.78, netMult: 1.65, preT: 0.40, postT: 0.28, postH: 1.60, drop: 1.45 },
-  powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bRatio: 0.90, netMult: 0.95, preT: 0.30, postT: 0.22, postH: 1.20, drop: 1.30 }
+  shortCut:   { name: '짧은 하회전',   type: 'cut',   color: '#38bdf8', bounceZ: 0.65, netH: 0.13, preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
+  longCut:    { name: '긴 하회전',     type: 'cut',   color: '#38bdf8', bounceZ: 0.89, netH: 0.11, preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
+  cut_2:      { name: '하회전(네트×2)', type: 'cut',   color: '#38bdf8', bounceZ: 0.78, netH: NET_H * 2.0, preT: 0.52, postT: 0.48, postH: 0.18, drop: 0.90 },
+  cut_4:      { name: '하회전(네트×4)', type: 'cut',   color: '#38bdf8', bounceZ: 0.82, netH: NET_H * 4.0, preT: 0.68, postT: 0.50, postH: 0.30, drop: 0.95 },
+  loopDrive:  { name: '루프 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.81, netH: 0.29, preT: 0.54, postT: 0.32, postH: 0.24, drop: 1.75 },
+  midDrive:   { name: '중간 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.86, netH: 0.18, preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
+  powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
+
+function project(x, z, y = 0) {
+  const topY = 145, botY = 395;
+  const topW = 280, botW = 640;
+  const pz = z >= 0 ? Math.pow(z, 1.25) : z * 1.1;
+  const sy = topY + (botY - topY) * pz;
+  const widthAtZ = topW + (botW - topW) * pz;
+  const sx = W / 2 + x * widthAtZ;
+  const scale = Math.max(0.45, 0.55 + 0.75 * pz);
+  return { x: sx, y: sy - y * 240 * scale, scale };
+}
 
 let audioCtx = null;
 function beep(freq, dur = 0.05, vol = 0.12) {
@@ -136,27 +144,28 @@ function beep(freq, dur = 0.05, vol = 0.12) {
   osc.start(); osc.stop(audioCtx.currentTime + dur);
 }
 
-// 상태
 let playing = true;
-let waitingForMyInput = false;
+let waitingForInput = false;
 let lastTime = performance.now();
 let seg = null;
 let elapsed = 0;
+let oppX = 0;
+let partnerX = -0.25;
 let trail = [];
 let playedEvents = new Set();
 let pendingSwingAnim = null;
 
-// 규칙: 상대 볼(상/하회전) + 스윙 -> 다음 구질
+// 나·파트너 공통: 이전 상대 구질 + 스윙 타입 -> 다음 구질 결정
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
   if (incomingType === 'cut') {
     return swingType === 'drive' ? 'loopDrive' : 'longCut';
   }
-  // 루프, 중간, 파워 드라이브 모두 상회전(drive) -> 상회전=중간 드라이브, 하회전=4배 높이 하회전
+  // 루프, 중간, 파워 드라이브 모두 상회전=중간 드라이브, 하회전=4배 높이 하회전
   return swingType === 'drive' ? 'midDrive' : 'cut_4';
 }
 
-// 규칙: 나/파트너 볼 -> 상대 응수
+// 상대 응수: 하회전 2배 -> 중간 드라이브, 4배 -> 파워 드라이브 확정
 function resolveOppShot(incomingShotKey) {
   if (incomingShotKey === 'cut_2') return 'midDrive';
   if (incomingShotKey === 'cut_4') return 'powerDrive';
@@ -165,96 +174,97 @@ function resolveOppShot(incomingShotKey) {
     return r < 0.65 ? 'midDrive' : 'longCut';
   }
   if (incomingShotKey === 'longCut' || incomingShotKey === 'shortCut') {
-    if (r < 0.38) return 'shortCut';
-    if (r < 0.68) return 'longCut';
+    if (r < 0.40) return 'shortCut';
+    if (r < 0.70) return 'longCut';
     return 'loopDrive';
   }
   return 'midDrive';
 }
 
-// direction: 'left_to_right'(나/파트너 -> 상대) | 'right_to_left'(상대 -> 나/파트너)
-function startSegment(direction, shotKey, hitter) {
+function setWaitingUI(isWaiting) {
+  waitingForInput = isWaiting;
+  document.getElementById('btnDrive').classList.toggle('pulse', isWaiting);
+  document.getElementById('btnCut').classList.toggle('pulse', isWaiting);
+}
+
+function startSegment(direction, shotKey, hitter, startX) {
   const sh = SHOTS[shotKey];
-  const halfW = TABLE_W / 2;
-  const bounceX = direction === 'left_to_right'
-    ? NET_X + halfW * sh.bRatio
-    : NET_X - halfW * sh.bRatio;
+  const endX = (Math.random() - 0.5) * 0.68;
+  const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
 
   seg = {
     direction, shotKey, sh, hitter,
-    bounceX,
+    startX, endX, bounceZ,
     tBounce: sh.preT,
     tHitEnd: sh.preT + sh.postT
   };
   elapsed = 0;
   trail = [];
   playedEvents.clear();
-  waitingForMyInput = false;
-  updateUI();
+  setWaitingUI(false);
+  updateBadges();
 }
 
 function startNewRally() {
   const startKeys = ['shortCut', 'longCut', 'cut_2', 'cut_4'];
   const firstKey = startKeys[Math.floor(Math.random() * startKeys.length)];
-  startSegment('left_to_right', firstKey, 'partner');
+  partnerX = (Math.random() - 0.5) * 0.55;
+  startSegment('near_to_opp', firstKey, 'partner', partnerX);
 }
 
-function handleMySwing(swingType) {
-  if (!seg) return;
-  // 내 차례 홀딩 상태이거나 공이 나에게 오는 중일 때 즉시 반응
-  if (seg.direction === 'right_to_left' && seg.hitter === 'me' && (waitingForMyInput || elapsed >= seg.tBounce * 0.6)) {
-    const nextKey = resolveReturnShot(seg.shotKey, swingType);
-    pendingSwingAnim = { who: 'me', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.36 };
-    startSegment('left_to_right', nextKey, 'me');
-  }
+function executeMySwing(swingType) {
+  if (!seg || !waitingForInput) return;
+  const nextKey = resolveReturnShot(seg.shotKey, swingType);
+  pendingSwingAnim = { who: 'me', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
+  setWaitingUI(false);
+  startSegment('near_to_opp', nextKey, 'me', seg.endX);
 }
 
 function advanceRally() {
   const s = seg;
-  if (s.direction === 'left_to_right') {
+  if (s.direction === 'near_to_opp') {
     const oppShotKey = resolveOppShot(s.shotKey);
     const nextTarget = Math.random() < 0.5 ? 'me' : 'partner';
     pendingSwingAnim = { who: 'opp', type: SHOTS[oppShotKey].type, color: SHOTS[oppShotKey].color, timer: 0.38 };
-    startSegment('right_to_left', oppShotKey, nextTarget);
+    startSegment('opp_to_near', oppShotKey, nextTarget, s.endX);
   } else {
     if (s.hitter === 'me') {
-      // 내 차례는 입력을 받을 때까지 홀딩
-      waitingForMyInput = true;
+      // 내가 버튼 입력할 때까지 홀딩
       elapsed = s.tHitEnd;
-      updateUI();
-    } else {
-      // 파트너 자동 응수
-      const swingType = Math.random() < 0.5 ? 'drive' : 'cut';
-      const nextKey = resolveReturnShot(s.shotKey, swingType);
-      pendingSwingAnim = { who: 'partner', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.36 };
-      startSegment('left_to_right', nextKey, 'partner');
+      setWaitingUI(true);
+      updateBadges();
+      return;
     }
+    // 파트너 자동 응수 (동일 규칙)
+    const swingType = Math.random() < 0.5 ? 'drive' : 'cut';
+    const nextKey = resolveReturnShot(s.shotKey, swingType);
+    partnerX = s.endX;
+    pendingSwingAnim = { who: 'partner', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
+    startSegment('near_to_opp', nextKey, 'partner', s.endX);
   }
 }
 
-function updateUI() {
+function updateBadges() {
   const turnBadge = document.getElementById('turnBadge');
   const shotBadge = document.getElementById('shotBadge');
-  const btnDrive = document.getElementById('btnDrive');
-  const btnCut = document.getElementById('btnCut');
   const blind = document.getElementById('blindCheck').checked;
   if (!seg) return;
 
-  btnDrive.classList.toggle('ready', waitingForMyInput);
-  btnCut.classList.toggle('ready', waitingForMyInput);
+  if (waitingForInput) {
+    turnBadge.textContent = '내 차례! 스윙 버튼 선택';
+    turnBadge.className = 'badge wait';
+    shotBadge.textContent = '상대: ' + seg.sh.name;
+    shotBadge.className = 'badge ' + seg.sh.type;
+    return;
+  }
 
-  if (seg.direction === 'left_to_right') {
+  if (seg.direction === 'near_to_opp') {
     turnBadge.textContent = seg.hitter === 'me' ? '내 타구 → 상대' : '파트너 타구 → 상대';
     turnBadge.className = 'badge ' + seg.sh.type;
     shotBadge.textContent = seg.sh.name;
     shotBadge.className = 'badge ' + seg.sh.type;
-  } else if (waitingForMyInput) {
-    turnBadge.textContent = '홀딩 중 — 스윙 버튼 선택!';
-    turnBadge.className = 'badge hold';
-    shotBadge.textContent = '상대: ' + seg.sh.name;
-    shotBadge.className = 'badge ' + seg.sh.type;
   } else {
-    turnBadge.textContent = seg.hitter === 'me' ? '내 차례' : '파트너 차례';
+    turnBadge.textContent = seg.hitter === 'me' ? '내 차례 (다가오는 중)' : '파트너 차례';
     turnBadge.className = 'badge';
     if (blind && elapsed < seg.tBounce + 0.05) {
       shotBadge.textContent = '상대 구질 판단 중...';
@@ -268,170 +278,200 @@ function updateUI() {
 
 function drawBackground() {
   ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#182230';
+  ctx.fillRect(0, 0, W, 145);
+  ctx.fillStyle = '#131a24';
+  ctx.fillRect(0, 145, W, H - 145);
 
-  // 배경 그리드 (네트 높이 1x, 2x, 4x 보조선)
-  ctx.save();
-  ctx.setLineDash([4, 6]);
-  ctx.lineWidth = 1;
-  [1, 2, 4].forEach((m) => {
-    const gy = TABLE_Y - NET_H_PX * m;
-    ctx.strokeStyle = m === 1 ? 'rgba(255,255,255,0.12)' : 'rgba(148,163,184,0.16)';
-    ctx.beginPath(); ctx.moveTo(TABLE_LEFT, gy); ctx.lineTo(TABLE_RIGHT, gy); ctx.stroke();
-    ctx.fillStyle = 'rgba(148,163,184,0.55)';
-    ctx.font = '10px sans-serif';
-    ctx.fillText(`네트×${m}`, NET_X + 6, gy - 3);
-  });
-  ctx.restore();
-
-  // 바닥선
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(20, TABLE_Y + 75); ctx.lineTo(W - 20, TABLE_Y + 75); ctx.stroke();
-
-  // 거리 가이드선 (내 엔드라인 기준 왼쪽으로 45cm, 75cm)
   if (document.getElementById('guideCheck').checked) {
-    const g45 = TABLE_LEFT - 102;
-    const g75 = TABLE_LEFT - 164;
+    const g45 = project(-0.52, 1.12), g45r = project(0.52, 1.12);
+    const g75 = project(-0.55, 1.24), g75r = project(0.55, 1.24);
     ctx.save();
-    ctx.setLineDash([5, 5]);
+    ctx.setLineDash([6, 6]);
     ctx.lineWidth = 1.5;
 
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-    ctx.beginPath(); ctx.moveTo(g45, TABLE_Y - 120); ctx.lineTo(g45, TABLE_Y + 75); ctx.stroke();
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.beginPath(); ctx.moveTo(g45.x, g45.y); ctx.lineTo(g45r.x, g45r.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
     ctx.font = '11px sans-serif';
-    ctx.fillText('45cm', g45 - 16, TABLE_Y + 92);
+    ctx.fillText('45~50cm (짧은 커트)', g45.x + 4, g45.y - 4);
 
-    ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
-    ctx.beginPath(); ctx.moveTo(g75, TABLE_Y - 120); ctx.lineTo(g75, TABLE_Y + 75); ctx.stroke();
-    ctx.fillStyle = 'rgba(251, 146, 60, 0.9)';
-    ctx.fillText('75cm', g75 - 16, TABLE_Y + 92);
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
+    ctx.beginPath(); ctx.moveTo(g75.x, g75.y); ctx.lineTo(g75r.x, g75r.y); ctx.stroke();
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
+    ctx.fillText('75cm (중립/드라이브)', g75.x + 4, g75.y - 4);
     ctx.restore();
   }
 
-  // 탁구대 상판(사이드뷰) 및 다리
-  ctx.strokeStyle = '#475569';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.moveTo(TABLE_LEFT + 60, TABLE_Y + 8); ctx.lineTo(TABLE_LEFT + 60, TABLE_Y + 75);
-  ctx.moveTo(TABLE_RIGHT - 60, TABLE_Y + 8); ctx.lineTo(TABLE_RIGHT - 60, TABLE_Y + 75);
-  ctx.stroke();
-
+  const tl = project(-0.5, 0), tr = project(0.5, 0);
+  const bl = project(-0.5, 1), br = project(0.5, 1);
   ctx.fillStyle = '#1b4f7a';
   ctx.strokeStyle = '#e6edf3';
-  ctx.lineWidth = 2;
-  ctx.fillRect(TABLE_LEFT, TABLE_Y, TABLE_W, 12);
-  ctx.strokeRect(TABLE_LEFT, TABLE_Y, TABLE_W, 12);
-
-  // 네트
-  ctx.strokeStyle = '#f8fafc';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(NET_X, TABLE_Y);
-  ctx.lineTo(NET_X, TABLE_Y - NET_H_PX);
-  ctx.stroke();
+  ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y);
+  ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
 
-  // 코트 라벨
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('나 / 파트너 코트', TABLE_LEFT + 14, TABLE_Y + 30);
-  ctx.fillText('상대 코트', TABLE_RIGHT - 70, TABLE_Y + 30);
+  const ct = project(0, 0), cb = project(0, 1);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.beginPath(); ctx.moveTo(ct.x, ct.y); ctx.lineTo(cb.x, cb.y); ctx.stroke();
+
+  const nl = project(-0.54, 0.5, 0), nr = project(0.54, 0.5, 0);
+  const nlt = project(-0.54, 0.5, NET_H), nrt = project(0.54, 0.5, NET_H);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(nl.x, nl.y); ctx.lineTo(nr.x, nr.y);
+  ctx.lineTo(nrt.x, nrt.y); ctx.lineTo(nlt.x, nlt.y);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
 }
 
-// 스윙 아크 (사이드뷰: 오른쪽으로 치면 facing=1, 왼쪽으로 치면 facing=-1)
-function drawSwingArc(x, y, facing, isDrive, color, k) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(facing, 1);
+function drawSwingArc(sc, isDrive, color, k) {
   ctx.strokeStyle = color;
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 4.5 * sc;
   ctx.lineCap = 'round';
   ctx.beginPath();
   if (isDrive) {
-    // 아래->위 앞쪽 스윙
-    const a0 = Math.PI * 0.45;
+    const a0 = Math.PI * 0.35;
     const a1 = a0 - Math.PI * 0.85 * k;
-    ctx.arc(6, -12, 42, a0, a1, true);
+    ctx.arc(10 * sc, -42 * sc, 44 * sc, a0, a1, true);
   } else {
-    // 위->아래 앞쪽 커트 스윙
-    const a0 = -Math.PI * 0.40;
-    const a1 = a0 + Math.PI * 0.68 * k;
-    ctx.arc(10, -14, 38, a0, a1, false);
+    const a0 = -Math.PI * 0.35;
+    const a1 = a0 + Math.PI * 0.65 * k;
+    ctx.arc(12 * sc, -46 * sc, 40 * sc, a0, a1, false);
   }
   ctx.stroke();
+
+  const ang = isDrive
+    ? Math.PI * 0.35 - Math.PI * 0.85 * k
+    : -Math.PI * 0.35 + Math.PI * 0.65 * k;
+  const rx = (isDrive ? 10 : 12) * sc + Math.cos(ang) * 42 * sc;
+  const ry = (isDrive ? -42 : -46) * sc + Math.sin(ang) * 42 * sc;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(rx, ry, 10 * sc, 12 * sc, isDrive ? -0.35 : 0.75, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawOpponent() {
+  const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
+  oppX += (targetX - oppX) * 0.14;
+
+  const p = project(oppX, -0.06, 0);
+  const sc = p.scale * 1.15;
+
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-24 * sc, -66 * sc, 48 * sc, 56 * sc, 10 * sc);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#475569';
+  ctx.beginPath();
+  ctx.arc(0, -84 * sc, 16 * sc, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  if (pendingSwingAnim && pendingSwingAnim.who === 'opp' && pendingSwingAnim.timer > 0) {
+    const k = 1 - (pendingSwingAnim.timer / 0.38);
+    drawSwingArc(sc, pendingSwingAnim.type === 'drive', pendingSwingAnim.color, k);
+  } else {
+    ctx.fillStyle = '#e11d48';
+    ctx.beginPath();
+    ctx.ellipse(30 * sc, -44 * sc, 8 * sc, 10 * sc, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 
-function drawPlayerSilhouette(x, label, facing, isPartner, anim) {
+function drawPartner() {
+  const p = project(partnerX, 1.08, 0);
+  const sc = p.scale * 0.82;
+
   ctx.save();
-  ctx.globalAlpha = isPartner ? 0.42 : 0.92;
-  ctx.fillStyle = isPartner ? '#334155' : '#475569';
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 1.5;
-
-  // 몸통 & 머리
+  ctx.globalAlpha = 0.48;
+  ctx.translate(p.x, p.y);
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(x - 16, TABLE_Y - 56, 32, 62, 8);
-  ctx.fill(); ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, TABLE_Y - 74, 14, 0, Math.PI * 2);
+  ctx.roundRect(-28 * sc, -70 * sc, 56 * sc, 62 * sc, 12 * sc);
   ctx.fill(); ctx.stroke();
 
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '11px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(label, x, TABLE_Y - 96);
-  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(0, -88 * sc, 17 * sc, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
 
-  if (anim && anim.timer > 0) {
-    const k = 1 - (anim.timer / 0.36);
-    drawSwingArc(x + facing * 12, TABLE_Y - 28, facing, anim.type === 'drive', anim.color, k);
+  if (pendingSwingAnim && pendingSwingAnim.who === 'partner' && pendingSwingAnim.timer > 0) {
+    const k = 1 - (pendingSwingAnim.timer / 0.34);
+    drawSwingArc(sc, pendingSwingAnim.type === 'drive', pendingSwingAnim.color, k);
   }
+  ctx.restore();
 }
 
 function getBallState(t) {
   const s = seg;
   const sh = s.sh;
-  const startX = s.direction === 'left_to_right' ? TABLE_LEFT - 12 : TABLE_RIGHT + 12;
-  const endX = s.direction === 'left_to_right' ? TABLE_RIGHT + 16 : TABLE_LEFT - 18;
-  const peakPx = sh.netMult * PX_PER_NET;
-  const postPeakPx = sh.postH * PX_PER_NET;
+  const zStart = s.direction === 'near_to_opp' ? 1.02 : -0.02;
+  const zEnd = s.direction === 'near_to_opp' ? -0.02 : 1.06;
 
   if (t < s.tBounce) {
     const u = t / s.tBounce;
-    const x = startX + (s.bounceX - startX) * u;
+    const x = s.startX + (s.endX - s.startX) * u * 0.72;
+    const z = zStart + (s.bounceZ - zStart) * u;
     const arch = Math.pow(Math.sin(Math.pow(u, sh.drop) * Math.PI), 0.9);
-    const y = TABLE_Y - (1 - u) * 20 - arch * peakPx;
-    return { x, y: Math.min(TABLE_Y - 4, y), color: sh.color };
+    const y = (1 - u) * 0.10 + arch * sh.netH;
+    return { x, z, y: Math.max(0, y), color: sh.color };
   }
   const u = Math.min(1, (t - s.tBounce) / sh.postT);
-  const x = s.bounceX + (endX - s.bounceX) * u;
-  const y = TABLE_Y - Math.sin(u * Math.PI * 0.65) * postPeakPx;
-  return { x, y: Math.min(TABLE_Y - 4, y), color: sh.color };
+  const x = s.startX + (s.endX - s.startX) * (0.72 + 0.28 * u);
+  const z = s.bounceZ + (zEnd - s.bounceZ) * u;
+  const y = Math.sin(u * Math.PI * 0.65) * sh.postH;
+  return { x, z, y: Math.max(0, y), color: sh.color };
+}
+
+function drawBounceRing(x, z, age) {
+  if (age < 0 || age > 0.32) return;
+  const p = project(x, z, 0);
+  const k = age / 0.32;
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.85})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, (8 + 26 * k) * p.scale, (4 + 10 * k) * p.scale, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawBall(t) {
+  const s = seg;
+  const bx = s.startX + (s.endX - s.startX) * 0.72;
+  drawBounceRing(bx, s.bounceZ, t - s.tBounce);
+
   const b = getBallState(t);
+  const sh = project(b.x, b.z, 0);
+  const shadowAlpha = Math.max(0.10, 0.55 - b.y * 1.1);
+  ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
+  ctx.beginPath();
+  ctx.ellipse(sh.x, sh.y, 7 * sh.scale, 3.2 * sh.scale, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-  // 바운드 파문
-  const bAge = t - seg.tBounce;
-  if (bAge >= 0 && bAge < 0.32) {
-    const k = bAge / 0.32;
-    ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.8})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(seg.bounceX, TABLE_Y + 2, 6 + 18 * k, 2 + 4 * k, 0, 0, Math.PI * 2);
-    ctx.stroke();
+  const p = project(b.x, b.z, b.y);
+  if (!waitingForInput) {
+    trail.push({ x: p.x, y: p.y, color: b.color });
+    if (trail.length > 16) trail.shift();
   }
 
-  // 궤적 꼬리
-  if (!waitingForMyInput) {
-    trail.push({ x: b.x, y: b.y, color: b.color });
-    if (trail.length > 22) trail.shift();
-  }
   for (let i = 1; i < trail.length; i++) {
     ctx.strokeStyle = trail[i].color;
-    ctx.globalAlpha = (i / trail.length) * 0.6;
+    ctx.globalAlpha = (i / trail.length) * 0.55;
     ctx.lineWidth = (i / trail.length) * 5;
     ctx.beginPath();
     ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
@@ -440,28 +480,18 @@ function drawBall(t) {
   }
   ctx.globalAlpha = 1;
 
-  // 공 본체
-  ctx.fillStyle = '#f8fafc';
+  ctx.fillStyle = waitingForInput ? '#facc15' : '#f8fafc';
   ctx.strokeStyle = b.color;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.arc(b.x, b.y, 7.5, 0, Math.PI * 2);
+  ctx.arc(p.x, p.y, (waitingForInput ? 9 : 7) * p.scale, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
-
-  // 내 타점 홀딩 표시 링
-  if (waitingForMyInput) {
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, 16, 0, Math.PI * 2);
-    ctx.stroke();
-  }
 }
 
 function checkSounds(t) {
   if (t >= seg.tBounce && !playedEvents.has('b')) {
     playedEvents.add('b');
-    beep(seg.direction === 'right_to_left' ? 1050 : 880, 0.045, 0.11);
+    beep(seg.direction === 'opp_to_near' ? 1050 : 880, 0.045, 0.11);
   }
   if (t >= 0.01 && !playedEvents.has('h')) {
     playedEvents.add('h');
@@ -473,43 +503,37 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (playing && seg && !waitingForMyInput) {
+  if (playing && seg && !waitingForInput) {
     const speed = parseFloat(document.getElementById('speedSelect').value);
     elapsed += dt * speed;
     if (pendingSwingAnim) pendingSwingAnim.timer -= dt * speed;
     checkSounds(elapsed);
-    updateUI();
+    updateBadges();
     if (elapsed >= seg.tHitEnd) advanceRally();
   }
 
   drawBackground();
   if (seg) {
-    const pAnim = pendingSwingAnim && pendingSwingAnim.who === 'partner' ? pendingSwingAnim : null;
-    const mAnim = pendingSwingAnim && pendingSwingAnim.who === 'me' ? pendingSwingAnim : null;
-    const oAnim = pendingSwingAnim && pendingSwingAnim.who === 'opp' ? pendingSwingAnim : null;
-
-    drawPlayerSilhouette(TABLE_LEFT - 115, '파트너', 1, true, pAnim);
-    drawPlayerSilhouette(TABLE_LEFT - 56, '나', 1, false, mAnim);
-    drawPlayerSilhouette(TABLE_RIGHT + 62, '상대', -1, false, oAnim);
+    drawOpponent();
+    drawPartner();
     drawBall(elapsed);
   }
 
   requestAnimationFrame(loop);
 }
 
-// 버튼 & 키보드
-document.getElementById('btnDrive').addEventListener('click', () => handleMySwing('drive'));
-document.getElementById('btnCut').addEventListener('click', () => handleMySwing('cut'));
+document.getElementById('btnDrive').addEventListener('click', () => executeMySwing('drive'));
+document.getElementById('btnCut').addEventListener('click', () => executeMySwing('cut'));
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowLeft') handleMySwing('drive');
-  if (e.key === 'ArrowRight') handleMySwing('cut');
+  if (e.key === 'ArrowLeft') executeMySwing('drive');
+  if (e.key === 'ArrowRight') executeMySwing('cut');
 });
 document.getElementById('toggleBtn').addEventListener('click', (e) => {
   playing = !playing;
   e.target.textContent = playing ? '일시정지' : '재생';
 });
 document.getElementById('nextBtn').addEventListener('click', () => startNewRally());
-document.getElementById('blindCheck').addEventListener('change', () => updateUI());
+document.getElementById('blindCheck').addEventListener('change', () => updateBadges());
 
 startNewRally();
 requestAnimationFrame(loop);
