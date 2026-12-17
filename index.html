@@ -169,12 +169,22 @@ let trail = [];
 let playedEvents = new Set();
 let pendingSwingAnim = null;
 
+
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
-  if (incomingType === 'cut') {
-    return swingType === 'drive' ? 'loopDrive' : 'longCut';
+
+  if (swingType === 'drive') {
+    // 상회전 스윙: 하회전 → 루프 드라이브 / 상회전 → 중간 드라이브
+    return incomingType === 'cut' ? 'loopDrive' : 'midDrive';
   }
-  return swingType === 'drive' ? 'midDrive' : 'cut_4';
+
+  // 하회전 스윙
+  if (incomingShotKey === 'loopDrive')  return 'cut_4';   // 루프 → 4배 하회전
+  if (incomingShotKey === 'midDrive')   return 'cut_2';   // 중간 → 2배 하회전
+  if (incomingShotKey === 'powerDrive') return 'longCut'; // 파워 → 낮은 하회전
+
+  // 하회전 → 같은 구질로 되돌림
+  return incomingShotKey;
 }
 
 function resolveOppShot(incomingShotKey) {
