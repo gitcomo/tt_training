@@ -112,8 +112,8 @@ const PRESET_KEYS = Object.keys(PRESETS);
 // 원근 투영: x(-0.5~0.5), z(0=상대끝~1=내끝), y(높이, 0=테이블면)
 function project(x, z, y = 0) {
   const topY = 145, botY = 395;
-  const topW = 280, botW = 640;
-  const pz = Math.pow(z, 1.25); // 깊이 원근감
+  const topW = 280, botW = 640; 
+  const pz = z >= 0 ? Math.pow(z, 1.25) : z * 1.1; // 음수일 때도 정상 계산
   const sy = topY + (botY - topY) * pz;
   const widthAtZ = topW + (botW - topW) * pz;
   const sx = W / 2 + x * widthAtZ;
