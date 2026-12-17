@@ -10,102 +10,91 @@
     background: #11161d; color: #e6edf3;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     display: flex; flex-direction: column; align-items: center;
-    padding: 14px; min-height: 100vh;
+    padding: 12px; min-height: 100vh;
   }
-  .wrap { width: 100%; max-width: 780px; }
-  header {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
-  }
-  h1 { font-size: 1.05rem; font-weight: 600; }
-  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
-  .badge {
-    font-size: 0.8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
-    background: #212a36; color: #94a3b8; text-align: center;
-  }
-  .badge.cut { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
-  .badge.drive { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
-  .badge.wait { background: rgba(250, 204, 21, 0.22); color: #facc15; }
+  .wrap { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 10px; }
   canvas {
-    width: 100%; aspect-ratio: 16 / 10;
+    width: 100%; aspect-ratio: 5 / 8;
     background: #0d1218; border: 1px solid #26303d; border-radius: 10px;
     display: block;
   }
   .swing-bar {
-    margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    display: flex; flex-direction: column; gap: 8px;
   }
   .swing-btn {
-    padding: 15px 12px; font-size: 1rem; font-weight: 700; border-radius: 10px;
-    border: 2px solid transparent; cursor: pointer; transition: transform 0.08s, box-shadow 0.15s;
+    width: 100%; padding: 14px 16px; font-size: 1.05rem; font-weight: 700;
+    border-radius: 8px; border: 2px solid transparent; cursor: pointer;
+    text-align: left; transition: transform 0.08s, box-shadow 0.15s;
   }
-  .swing-btn:active { transform: scale(0.97); }
-  .swing-btn.drive { background: #c2410c; border-color: #fb923c; color: #fff; }
-  .swing-btn.cut { background: #0369a1; border-color: #38bdf8; color: #fff; }
-  .swing-btn.pulse { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.75); }
+  .swing-btn:active { transform: scale(0.98); }
+  .swing-btn.drive { background: #a80000; border-color: #ef4444; color: #fff; }
+  .swing-btn.cut { background: #004e8c; border-color: #38bdf8; color: #fff; }
+  .swing-btn.pulse { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.8); }
+  .status-box {
+    background: #000000; border: 1px solid #26303d; border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .badge {
+    font-size: 0.86rem; font-weight: 700; color: #94a3b8;
+  }
+  .badge.cut { color: #38bdf8; }
+  .badge.drive { color: #fb923c; }
+  .badge.wait { color: #facc15; }
   .controls {
-    margin-top: 10px; display: flex; flex-direction: column; gap: 8px;
-    background: #18202a; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid #26303d; font-size: 0.84rem;
+    background: #0f172a; border: 1px solid #26303d; border-radius: 8px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+    font-size: 0.85rem;
   }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-  .group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   button.util, select {
-    background: #232f3e; color: #e6edf3; border: 1px solid #35455a;
-    border-radius: 6px; padding: 6px 10px; font-size: 0.82rem; cursor: pointer;
+    background: #1e293b; color: #e6edf3; border: 1px solid #334155;
+    border-radius: 6px; padding: 7px 12px; font-size: 0.85rem; cursor: pointer;
   }
   button.primary { background: #2563eb; border-color: #3b82f6; font-weight: 600; }
   label { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #cbd5e1; font-size: 0.82rem; }
-  .hint { margin-top: 8px; font-size: 0.78rem; color: #8b949e; line-height: 1.5; }
+  .checks { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>탁구 랠리 스텝·구질 시뮬레이터</h1>
-    <div class="badges">
-      <div id="turnBadge" class="badge">대기</div>
-      <div id="shotBadge" class="badge">상대 구질</div>
-    </div>
-  </header>
-
-  <canvas id="court" width="800" height="500"></canvas>
+  <canvas id="court" width="500" height="800"></canvas>
 
   <div class="swing-bar">
-    <button id="btnDrive" class="swing-btn drive">상회전 스윙 (←)</button>
-    <button id="btnCut" class="swing-btn cut">하회전 스윙 (→)</button>
+    <button id="btnDrive" class="swing-btn drive">상회전 스윙</button>
+    <button id="btnCut" class="swing-btn cut">하회전 스윙</button>
+  </div>
+
+  <div class="status-box">
+    <div id="turnBadge" class="badge">대기</div>
+    <div id="shotBadge" class="badge">상대 구질</div>
   </div>
 
   <div class="controls">
     <div class="row">
-      <div class="group">
-        <button id="toggleBtn" class="util primary">일시정지</button>
-        <button id="nextBtn" class="util">새 랠리</button>
-        <select id="speedSelect">
-          <option value="0.4">0.4x 슬로우</option>
-          <option value="0.6">0.6x</option>
-          <option value="0.8">0.8x</option>
-          <option value="1.0" selected>1.0x 실전</option>
-        </select>
-      </div>
-      <div class="group">
-        <label><input type="checkbox" id="blindCheck" checked> 상대 구질 숨김</label>
-        <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75cm)</label>
-        <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
-      </div>
+      <button id="toggleBtn" class="util primary">일시정지</button>
+      <button id="nextBtn" class="util">새 랠리</button>
+    </div>
+    <div class="row">
+      <select id="speedSelect">
+        <option value="0.4">0.4x 슬로우</option>
+        <option value="0.6">0.6x</option>
+        <option value="0.8">0.8x</option>
+        <option value="1.0" selected>1.0x 실전</option>
+      </select>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="blindCheck" checked> 상대 구질 숨김</label>
+      <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75cm)</label>
+      <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
     </div>
   </div>
-
-  <p class="hint">
-    * 내 차례에 공이 도착하면 <b>버튼을 누르기 전까지 화면이 홀딩(대기)</b>됩니다. 버튼(또는 키보드 <b>← / →</b>)을 누르면 즉시 스윙합니다.<br>
-    * 규칙: <b>루프/중간/파워 드라이브</b>→상회전=중간 드라이브 / 하회전=4배 높이 하회전 · <b>하회전</b>→상회전=루프 / 하회전=긴 커트<br>
-    * 높이 연동: 하회전 <b>네트 2개</b>→상대 <b>중간 드라이브</b> / <b>네트 4개</b>→상대 <b>파워 드라이브</b>
-  </p>
 </div>
 
 <script>
 const canvas = document.getElementById('court');
 const ctx = canvas.getContext('2d');
-const W = canvas.width, H = canvas.height;
+// 논리 좌표계(800x500)를 유지하고 화면에만 90도 회전해 렌더링
+const W = 800, H = 500;
 const NET_H = 0.11;
 
 const SHOTS = {
@@ -155,17 +144,14 @@ let trail = [];
 let playedEvents = new Set();
 let pendingSwingAnim = null;
 
-// 나·파트너 공통: 이전 상대 구질 + 스윙 타입 -> 다음 구질 결정
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
   if (incomingType === 'cut') {
     return swingType === 'drive' ? 'loopDrive' : 'longCut';
   }
-  // 루프, 중간, 파워 드라이브 모두 상회전=중간 드라이브, 하회전=4배 높이 하회전
   return swingType === 'drive' ? 'midDrive' : 'cut_4';
 }
 
-// 상대 응수: 하회전 2배 -> 중간 드라이브, 4배 -> 파워 드라이브 확정
 function resolveOppShot(incomingShotKey) {
   if (incomingShotKey === 'cut_2') return 'midDrive';
   if (incomingShotKey === 'cut_4') return 'powerDrive';
@@ -224,18 +210,17 @@ function advanceRally() {
   const s = seg;
   if (s.direction === 'near_to_opp') {
     const oppShotKey = resolveOppShot(s.shotKey);
-    const nextTarget = Math.random() < 0.5 ? 'me' : 'partner';
+    // 파트너와 내가 반드시 한 번씩 번갈아 치도록 지정
+    const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
     pendingSwingAnim = { who: 'opp', type: SHOTS[oppShotKey].type, color: SHOTS[oppShotKey].color, timer: 0.38 };
     startSegment('opp_to_near', oppShotKey, nextTarget, s.endX);
   } else {
     if (s.hitter === 'me') {
-      // 내가 버튼 입력할 때까지 홀딩
       elapsed = s.tHitEnd;
       setWaitingUI(true);
       updateBadges();
       return;
     }
-    // 파트너 자동 응수 (동일 규칙)
     const swingType = Math.random() < 0.5 ? 'drive' : 'cut';
     const nextKey = resolveReturnShot(s.shotKey, swingType);
     partnerX = s.endX;
@@ -277,7 +262,6 @@ function updateBadges() {
 }
 
 function drawBackground() {
-  ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#182230';
   ctx.fillRect(0, 0, W, 145);
   ctx.fillStyle = '#131a24';
@@ -293,13 +277,13 @@ function drawBackground() {
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
     ctx.beginPath(); ctx.moveTo(g45.x, g45.y); ctx.lineTo(g45r.x, g45r.y); ctx.stroke();
     ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-    ctx.font = '11px sans-serif';
-    ctx.fillText('45~50cm (짧은 커트)', g45.x + 4, g45.y - 4);
+    ctx.font = '12px sans-serif';
+    ctx.fillText('45~50cm (짧은 커트)', g45.x + 8, g45.y - 6);
 
     ctx.strokeStyle = 'rgba(251, 146, 60, 0.45)';
     ctx.beginPath(); ctx.moveTo(g75.x, g75.y); ctx.lineTo(g75r.x, g75r.y); ctx.stroke();
     ctx.fillStyle = 'rgba(251, 146, 60, 0.85)';
-    ctx.fillText('75cm (중립/드라이브)', g75.x + 4, g75.y - 4);
+    ctx.fillText('75cm (중립/드라이브)', g75.x + 8, g75.y - 6);
     ctx.restore();
   }
 
@@ -512,6 +496,12 @@ function loop(now) {
     if (elapsed >= seg.tHitEnd) advanceRally();
   }
 
+  // 세로 캔버스(500x800)에 시계 방향 90도 회전해서 그리기
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(canvas.width, 0);
+  ctx.rotate(Math.PI / 2);
+
   drawBackground();
   if (seg) {
     drawOpponent();
@@ -519,6 +509,7 @@ function loop(now) {
     drawBall(elapsed);
   }
 
+  ctx.restore();
   requestAnimationFrame(loop);
 }
 
