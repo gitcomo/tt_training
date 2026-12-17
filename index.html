@@ -97,10 +97,12 @@ const W = 800, H = 500;
 const NET_H = 0.11;
 
 // 거리선 깊이(z) 기준
-const Z_45 = 1.12;
-const Z_75 = 1.24;
-const Z_100 = 1.36;
+const Z_45 = 1.10;
+const Z_75 = 1.30;
+const Z_100 = 1.50;
 
+
+ 
 const SHOTS = {
   shortCut:   { name: '짧은 하회전',   type: 'cut',   color: '#38bdf8', bounceZ: 0.65, netH: 0.13, preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
   longCut:    { name: '긴 하회전',     type: 'cut',   color: '#38bdf8', bounceZ: 0.89, netH: 0.11, preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
@@ -119,16 +121,18 @@ function getTargetZForShot(shotKey) {
 }
 
 function project(x, z, y = 0) {
-  const topY = 145, botY = 395;
-  const topW = 280, botW = 640;
-  const pz = z >= 0 ? Math.pow(z, 1.25) : z * 1.1;
+  const topY = 115, botY = 335; // 테이블을 위쪽(상대 쪽)으로 60px 이동, 100cm 구역 확보
+  const topW = 270, botW = 610;
+  const pz = z >= 0 ? Math.pow(z, 1.12) : z * 1.0; // 원근 곡률 완화 (거리선 간격 균일화)
   const sy = topY + (botY - topY) * pz;
   const widthAtZ = topW + (botW - topW) * pz;
   const sx = W / 2 + x * widthAtZ;
-  const scale = Math.max(0.45, 0.55 + 0.75 * pz);
-  return { x: sx, y: sy - y * 240 * scale, scale };
+  const scale = Math.max(0.45, 0.55 + 0.65 * pz);
+  return { x: sx, y: sy - y * 220 * scale, scale };
 }
 
+
+ 
 let audioCtx = null;
 function beep(freq, dur = 0.05, vol = 0.12) {
   if (!document.getElementById('soundCheck').checked) return;
