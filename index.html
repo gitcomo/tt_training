@@ -18,6 +18,9 @@
     background: #0d1218; border: 1px solid #26303d; border-radius: 10px;
     display: block;
   }
+  .action-area {
+    display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: stretch;
+  }
   .swing-bar {
     display: flex; flex-direction: column; gap: 8px;
   }
@@ -30,6 +33,12 @@
   .swing-btn.drive { background: #a80000; border-color: #ef4444; color: #fff; }
   .swing-btn.cut { background: #004e8c; border-color: #38bdf8; color: #fff; }
   .swing-btn.pulse { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.8); }
+  .restart-btn {
+    background: #1e293b; color: #e6edf3; border: 2px solid #475569;
+    border-radius: 8px; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+    padding: 8px; line-height: 1.3;
+  }
+  .restart-btn:active { transform: scale(0.97); }
   .status-box {
     background: #000000; border: 1px solid #26303d; border-radius: 8px;
     padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
@@ -59,9 +68,12 @@
 <div class="wrap">
   <canvas id="court" width="500" height="800"></canvas>
 
-  <div class="swing-bar">
-    <button id="btnDrive" class="swing-btn drive">상회전 스윙</button>
-    <button id="btnCut" class="swing-btn cut">하회전 스윙</button>
+  <div class="action-area">
+    <div class="swing-bar">
+      <button id="btnDrive" class="swing-btn drive">상회전 스윙</button>
+      <button id="btnCut" class="swing-btn cut">하회전 스윙</button>
+    </div>
+    <button id="restartBtn" class="restart-btn">다시<br>시작</button>
   </div>
 
   <div class="status-box">
@@ -72,9 +84,6 @@
   <div class="controls">
     <div class="row">
       <button id="toggleBtn" class="util primary">일시정지</button>
-      <button id="nextBtn" class="util">새 랠리</button>
-    </div>
-    <div class="row">
       <select id="speedSelect">
         <option value="0.4">0.4x 슬로우</option>
         <option value="0.6">0.6x</option>
@@ -116,16 +125,22 @@ const SHOTS = {
   powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
 
+// 구질별 내 코트(파트너/공) 목표 거리선 (2배 커트도 45cm 선)
 function getTargetZForShot(shotKey) {
-  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_4') return Z_45;
+  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_2' || shotKey === 'cut_4') {
+    return Z_45;
+  }
   if (shotKey === 'powerDrive') return Z_100;
-  return Z_75; // midDrive, loopDrive, cut_2
+  return Z_75; // midDrive, loopDrive
 }
 
+// 구질별 상대방 쪽 목표 거리
 function getOppZForShot(shotKey) {
-  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_4') return OPP_Z_45;
+  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_2' || shotKey === 'cut_4') {
+    return OPP_Z_45;
+  }
   if (shotKey === 'powerDrive') return OPP_Z_100;
-  return OPP_Z_75; // midDrive, loopDrive, cut_2
+  return OPP_Z_75; // midDrive, loopDrive
 }
 
 function project(x, z, y = 0) {
@@ -163,22 +178,23 @@ let oppX = 0;
 let oppZ = OPP_Z_45;
 let oppTargetZ = OPP_Z_45;
 let partnerX = -0.25;
-let partnerZ = Z_75;
-let partnerTargetZ = Z_75;
+let partnerZ = Z_45;
+let partnerTargetZ = Z_45;
 let trail = [];
 let playedEvents = new Set();
 let pendingSwingAnim = null;
 
-
-
+// 구질 반환 규칙 (나·파트너 공통)
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
 
+  // 2배 커트는 45cm에서 치고 중간 드라이브로 되돌림
+  if (incomingShotKey === 'cut_2') return 'midDrive';
+
   if (swingType === 'drive') {
-    // 상회전 스윙
-    if (incomingType === 'cut') return 'loopDrive';      // 하회전 → 루프 드라이브
+    if (incomingType === 'cut') return 'loopDrive';         // 하회전 → 루프 드라이브
     if (incomingShotKey === 'midDrive') return 'powerDrive'; // 중간 → 파워 드라이브
-    return 'midDrive';                                   // 루프/파워 → 중간 드라이브
+    return 'midDrive';                                       // 루프/파워 → 중간 드라이브
   }
 
   // 하회전 스윙
@@ -190,6 +206,7 @@ function resolveReturnShot(incomingShotKey, swingType) {
   return incomingShotKey;
 }
 
+// 상대 응수 규칙
 function resolveOppShot(incomingShotKey) {
   if (incomingShotKey === 'cut_2') return 'midDrive';
   if (incomingShotKey === 'cut_4') return 'powerDrive';
@@ -243,13 +260,14 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null) {
 }
 
 function startNewRally() {
-  const startKeys = ['shortCut', 'longCut', 'cut_2', 'cut_4'];
-  const firstKey = startKeys[Math.floor(Math.random() * startKeys.length)];
+  // 파트너가 낮은 커트(longCut)로 시작
+  const firstKey = 'longCut';
   partnerX = (Math.random() - 0.5) * 0.55;
   partnerTargetZ = getTargetZForShot(firstKey);
   partnerZ = partnerTargetZ;
   oppTargetZ = getOppZForShot(firstKey);
   oppZ = oppTargetZ;
+  pendingSwingAnim = { who: 'partner', type: 'cut', color: '#38bdf8', timer: 0.34 };
   startSegment('near_to_opp', firstKey, 'partner', partnerX, partnerZ);
 }
 
@@ -323,8 +341,8 @@ function drawBackground() {
 
   if (document.getElementById('guideCheck').checked) {
     const lines = [
-      { z: Z_45,  color: 'rgba(56, 189, 248, 0.55)',  textColor: 'rgba(56, 189, 248, 0.95)',  label: '45cm (낮은/4배 커트)' },
-      { z: Z_75,  color: 'rgba(251, 146, 60, 0.55)',  textColor: 'rgba(251, 146, 60, 0.95)',  label: '75cm (중간/2배 커트)' },
+      { z: Z_45,  color: 'rgba(56, 189, 248, 0.55)',  textColor: 'rgba(56, 189, 248, 0.95)',  label: '45cm (낮은/2배/4배 커트)' },
+      { z: Z_75,  color: 'rgba(251, 146, 60, 0.55)',  textColor: 'rgba(251, 146, 60, 0.95)',  label: '75cm (루프/중간 드라이브)' },
       { z: Z_100, color: 'rgba(248, 113, 113, 0.55)', textColor: 'rgba(248, 113, 113, 0.95)', label: '100cm (파워 드라이브)' }
     ];
     ctx.save();
@@ -436,7 +454,6 @@ function drawPartner() {
   partnerZ += (partnerTargetZ - partnerZ) * 0.25;
   if (Math.abs(partnerTargetZ - partnerZ) < 0.008) partnerZ = partnerTargetZ;
 
-  // 가상의 거리선(테이블 높이)에 파트너 기준점이 딱 닿도록 정렬
   const p = project(partnerX, partnerZ, 0);
   const sc = p.scale * 0.80;
 
@@ -444,7 +461,6 @@ function drawPartner() {
   ctx.globalAlpha = 0.55;
   ctx.translate(p.x, p.y);
 
-  // 기준선 접촉 마커(작은 가로선)
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -485,7 +501,6 @@ function getBallState(t) {
   const u = waitingForInput ? 1 : Math.min(1, (t - s.tBounce) / (s.tHitEnd - s.tBounce));
   const x = s.startX + (s.endX - s.startX) * (0.72 + 0.28 * u);
   const z = s.bounceZ + (s.zEnd - s.bounceZ) * u;
-  // 가상의 거리선(테이블과 같은 높이)에 도달할 때(u->1) y 착시를 0으로 수렴시켜 선에 정확히 닿게 함
   const y = Math.sin(u * Math.PI) * sh.postH;
   return { x, z, y: Math.max(0, y), color: sh.color };
 }
@@ -510,7 +525,6 @@ function drawBall(t) {
 
   const b = getBallState(t);
 
-  // 그림자는 테이블 아래 바닥 쪽으로 더 멀리 그려 높이감과 거리선 도달 여부를 명확히 구분
   const shadowOffsetZ = b.y * 0.55;
   const sh = project(b.x, b.z + shadowOffsetZ, -0.06);
   const shadowAlpha = Math.max(0.14, 0.58 - b.y * 0.9);
@@ -586,6 +600,7 @@ function loop(now) {
 
 document.getElementById('btnDrive').addEventListener('click', () => executeMySwing('drive'));
 document.getElementById('btnCut').addEventListener('click', () => executeMySwing('cut'));
+document.getElementById('restartBtn').addEventListener('click', () => startNewRally());
 window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') executeMySwing('drive');
   if (e.key === 'ArrowRight') executeMySwing('cut');
@@ -594,7 +609,6 @@ document.getElementById('toggleBtn').addEventListener('click', (e) => {
   playing = !playing;
   e.target.textContent = playing ? '일시정지' : '재생';
 });
-document.getElementById('nextBtn').addEventListener('click', () => startNewRally());
 document.getElementById('blindCheck').addEventListener('change', () => updateBadges());
 
 startNewRally();
