@@ -116,14 +116,12 @@ const SHOTS = {
   powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
 
-// 구질별 내 코트 쪽(나/파트너/공 도착) 목표 거리선
 function getTargetZForShot(shotKey) {
   if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_4') return Z_45;
   if (shotKey === 'powerDrive') return Z_100;
   return Z_75; // midDrive, loopDrive, cut_2
 }
 
-// 구질별 상대방 쪽(상대/공 도착) 목표 거리
 function getOppZForShot(shotKey) {
   if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_4') return OPP_Z_45;
   if (shotKey === 'powerDrive') return OPP_Z_100;
@@ -131,7 +129,7 @@ function getOppZForShot(shotKey) {
 }
 
 function project(x, z, y = 0) {
-  const topY = 120, botY = 350; // 뒤쪽 100cm와 앞쪽 상대 후퇴 공간 확보
+  const topY = 120, botY = 350;
   const topW = 270, botW = 610;
   const pz = z >= 0 ? Math.pow(z, 1.15) : z * 1.0;
   const sy = topY + (botY - topY) * pz;
@@ -205,7 +203,6 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null) {
   const endX = (Math.random() - 0.5) * 0.68;
   const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
 
-  // 공의 출발·도착 Z 좌표를 거리선 기준과 일치시킴
   let zStart, zEnd;
   if (direction === 'near_to_opp') {
     zStart = startZ !== null ? startZ : (hitter === 'partner' ? partnerZ : Z_75);
@@ -389,9 +386,11 @@ function drawSwingArc(sc, isDrive, color, k) {
 
 function drawOpponent() {
   const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
-  oppX += (targetX - oppX) * 0.14;
-  // 구질에 따라 상대방도 전후 거리 이동
-  oppZ += (oppTargetZ - oppZ) * 0.14;
+  oppX += (targetX - oppX) * 0.25;
+  oppZ += (oppTargetZ - oppZ) * 0.25;
+  if (Math.abs(oppTargetZ - oppZ) < 0.008) {
+    oppZ = oppTargetZ;
+  }
 
   const p = project(oppX, oppZ, 0);
   const sc = p.scale * 1.15;
@@ -423,7 +422,10 @@ function drawOpponent() {
 }
 
 function drawPartner() {
-  partnerZ += (partnerTargetZ - partnerZ) * 0.14;
+  partnerZ += (partnerTargetZ - partnerZ) * 0.25;
+  if (Math.abs(partnerTargetZ - partnerZ) < 0.008) {
+    partnerZ = partnerTargetZ;
+  }
 
   const p = project(partnerX, partnerZ, 0);
   const sc = p.scale * 0.80;
@@ -461,7 +463,7 @@ function getBallState(t) {
     const y = (1 - u) * 0.10 + arch * sh.netH;
     return { x, z, y: Math.max(0, y), color: sh.color };
   }
-  const u = Math.min(1, (t - s.tBounce) / sh.postT);
+  const u = waitingForInput ? 1 : Math.min(1, (t - s.tBounce) / (s.tHitEnd - s.tBounce));
   const x = s.startX + (s.endX - s.startX) * (0.72 + 0.28 * u);
   const z = s.bounceZ + (s.zEnd - s.bounceZ) * u;
   const y = Math.sin(u * Math.PI * 0.65) * sh.postH;
