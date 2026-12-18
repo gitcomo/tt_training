@@ -30,8 +30,8 @@
     text-align: left; transition: transform 0.08s, box-shadow 0.15s;
   }
   .swing-btn:active { transform: scale(0.98); }
-  .swing-btn.drive { background: #a80000; border-color: #ef4444; color: #fff; }
-  .swing-btn.cut { background: #004e8c; border-color: #38bdf8; color: #fff; }
+  .swing-btn.topspin { background: #a80000; border-color: #ef4444; color: #fff; }
+  .swing-btn.backspin { background: #004e8c; border-color: #38bdf8; color: #fff; }
   .swing-btn.pulse { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.8); }
   .restart-btn {
     background: #1e293b; color: #e6edf3; border: 2px solid #475569;
@@ -46,8 +46,8 @@
   .badge {
     font-size: 0.86rem; font-weight: 700; color: #94a3b8;
   }
-  .badge.cut { color: #38bdf8; }
-  .badge.drive { color: #fb923c; }
+  .badge.backspin { color: #38bdf8; }
+  .badge.topspin { color: #fb923c; }
   .badge.wait { color: #facc15; }
   .controls {
     background: #0f172a; border: 1px solid #26303d; border-radius: 8px;
@@ -70,8 +70,8 @@
 
   <div class="action-area">
     <div class="swing-bar">
-      <button id="btnDrive" class="swing-btn drive">상회전 스윙</button>
-      <button id="btnCut" class="swing-btn cut">하회전 스윙</button>
+      <button id="btnTopspin" class="swing-btn topspin">상향 스윙</button>
+      <button id="btnBackspin" class="swing-btn backspin">하향 스윙</button>
     </div>
     <button id="restartBtn" class="restart-btn">다시<br>시작</button>
   </div>
@@ -116,31 +116,31 @@ const OPP_Z_75 = -0.17;
 const OPP_Z_100 = -0.29;
 
 const SHOTS = {
-  shortCut:   { name: '짧은 하회전',   type: 'cut',   color: '#38bdf8', bounceZ: 0.65, netH: 0.13, preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
-  longCut:    { name: '긴 하회전',     type: 'cut',   color: '#38bdf8', bounceZ: 0.89, netH: 0.11, preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
-  cut_2:      { name: '하회전(네트×2)', type: 'cut',   color: '#38bdf8', bounceZ: 0.78, netH: NET_H * 2.0, preT: 0.52, postT: 0.48, postH: 0.18, drop: 0.90 },
-  cut_4:      { name: '하회전(네트×4)', type: 'cut',   color: '#38bdf8', bounceZ: 0.82, netH: NET_H * 4.0, preT: 0.68, postT: 0.50, postH: 0.30, drop: 0.95 },
-  loopDrive:  { name: '루프 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.81, netH: 0.29, preT: 0.54, postT: 0.32, postH: 0.24, drop: 1.75 },
-  midDrive:   { name: '중간 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.86, netH: 0.18, preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
-  powerDrive: { name: '파워 드라이브', type: 'drive', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
+  shortBackspin:   { name: '짧은 하회전',   type: 'backspin',   color: '#38bdf8', bounceZ: 0.65, netH: 0.13, preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
+  longBackspin:    { name: '긴 하회전',     type: 'backspin',   color: '#38bdf8', bounceZ: 0.89, netH: 0.11, preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
+  backspin_2:      { name: '하회전(네트×2)', type: 'backspin',   color: '#38bdf8', bounceZ: 0.78, netH: NET_H * 2.0, preT: 0.52, postT: 0.48, postH: 0.18, drop: 0.90 },
+  backspin_4:      { name: '하회전(네트×4)', type: 'backspin',   color: '#38bdf8', bounceZ: 0.82, netH: NET_H * 4.0, preT: 0.68, postT: 0.50, postH: 0.30, drop: 0.95 },
+  loopTopspin:  { name: '루프 상회전', type: 'topspin', color: '#fb923c', bounceZ: 0.81, netH: 0.29, preT: 0.54, postT: 0.32, postH: 0.24, drop: 1.75 },
+  midTopspin:   { name: '중간 상회전', type: 'topspin', color: '#fb923c', bounceZ: 0.86, netH: 0.18, preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
+  powerTopspin: { name: '파워 상회전', type: 'topspin', color: '#fb923c', bounceZ: 0.93, netH: 0.08, preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
 
 // 구질별 내 코트(파트너/공) 목표 거리선 (2배 커트도 45cm 선)
 function getTargetZForShot(shotKey) {
-  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_2' || shotKey === 'cut_4') {
+  if (shotKey === 'shortBackspin' || shotKey === 'longBackspin' || shotKey === 'backspin_2' || shotKey === 'backspin_4') {
     return Z_45;
   }
-  if (shotKey === 'powerDrive') return Z_100;
-  return Z_75; // midDrive, loopDrive
+  if (shotKey === 'powerTopspin') return Z_100;
+  return Z_75; // midTopspin, loopTopspin
 }
 
 // 구질별 상대방 쪽 목표 거리
 function getOppZForShot(shotKey) {
-  if (shotKey === 'shortCut' || shotKey === 'longCut' || shotKey === 'cut_2' || shotKey === 'cut_4') {
+  if (shotKey === 'shortBackspin' || shotKey === 'longBackspin' || shotKey === 'backspin_2' || shotKey === 'backspin_4') {
     return OPP_Z_45;
   }
-  if (shotKey === 'powerDrive') return OPP_Z_100;
-  return OPP_Z_75; // midDrive, loopDrive
+  if (shotKey === 'powerTopspin') return OPP_Z_100;
+  return OPP_Z_75; // midTopspin, loopTopspin
 }
 
 function project(x, z, y = 0) {
@@ -188,19 +188,19 @@ let pendingSwingAnim = null;
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
 
-  // 2배 커트는 45cm에서 치고 중간 드라이브로 되돌림
-  if (incomingShotKey === 'cut_2') return 'midDrive';
+  // 2배 커트는 45cm에서 치고 중간 상회전로 되돌림
+  if (incomingShotKey === 'backspin_2') return 'midTopspin';
 
-  if (swingType === 'drive') {
-    if (incomingType === 'cut') return 'loopDrive';         // 하회전 → 루프 드라이브
-    if (incomingShotKey === 'midDrive') return 'powerDrive'; // 중간 → 파워 드라이브
-    return 'midDrive';                                       // 루프/파워 → 중간 드라이브
+  if (swingType === 'topspin') {
+    if (incomingType === 'backspin') return 'loopTopspin';         // 하회전 → 루프 상회전
+    if (incomingShotKey === 'midTopspin') return 'powerTopspin'; // 중간 → 파워 상회전
+    return 'midTopspin';                                       // 루프/파워 → 중간 상회전
   }
 
   // 하회전 스윙
-  if (incomingShotKey === 'loopDrive')  return 'cut_4';   // 루프 → 4배 하회전
-  if (incomingShotKey === 'midDrive')   return 'cut_2';   // 중간 → 2배 하회전
-  if (incomingShotKey === 'powerDrive') return 'longCut'; // 파워 → 낮은 하회전
+  if (incomingShotKey === 'loopTopspin')  return 'backspin_4';   // 루프 → 4배 하회전
+  if (incomingShotKey === 'midTopspin')   return 'backspin_2';   // 중간 → 2배 하회전
+  if (incomingShotKey === 'powerTopspin') return 'longBackspin'; // 파워 → 낮은 하회전
 
   // 하회전 → 같은 구질로 되돌림
   return incomingShotKey;
@@ -208,24 +208,24 @@ function resolveReturnShot(incomingShotKey, swingType) {
 
 // 상대 응수 규칙
 function resolveOppShot(incomingShotKey) {
-  if (incomingShotKey === 'cut_2') return 'midDrive';
-  if (incomingShotKey === 'cut_4') return 'powerDrive';
+  if (incomingShotKey === 'backspin_2') return 'midTopspin';
+  if (incomingShotKey === 'backspin_4') return 'powerTopspin';
   const r = Math.random();
-  if (incomingShotKey === 'loopDrive' || incomingShotKey === 'midDrive') {
-    return r < 0.65 ? 'midDrive' : 'longCut';
+  if (incomingShotKey === 'loopTopspin' || incomingShotKey === 'midTopspin') {
+    return r < 0.65 ? 'midTopspin' : 'longBackspin';
   }
-  if (incomingShotKey === 'longCut' || incomingShotKey === 'shortCut') {
-    if (r < 0.40) return 'shortCut';
-    if (r < 0.70) return 'longCut';
-    return 'loopDrive';
+  if (incomingShotKey === 'longBackspin' || incomingShotKey === 'shortBackspin') {
+    if (r < 0.40) return 'shortBackspin';
+    if (r < 0.70) return 'longBackspin';
+    return 'loopTopspin';
   }
-  return 'midDrive';
+  return 'midTopspin';
 }
 
 function setWaitingUI(isWaiting) {
   waitingForInput = isWaiting;
-  document.getElementById('btnDrive').classList.toggle('pulse', isWaiting);
-  document.getElementById('btnCut').classList.toggle('pulse', isWaiting);
+  document.getElementById('btnTopspin').classList.toggle('pulse', isWaiting);
+  document.getElementById('btnBackspin').classList.toggle('pulse', isWaiting);
 }
 
 function startSegment(direction, shotKey, hitter, startX, startZ = null) {
@@ -260,14 +260,14 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null) {
 }
 
 function startNewRally() {
-  // 파트너가 낮은 커트(longCut)로 시작
-  const firstKey = 'longCut';
+  // 파트너가 낮은 커트(longBackspin)로 시작
+  const firstKey = 'longBackspin';
   partnerX = (Math.random() - 0.5) * 0.55;
   partnerTargetZ = getTargetZForShot(firstKey);
   partnerZ = partnerTargetZ;
   oppTargetZ = getOppZForShot(firstKey);
   oppZ = oppTargetZ;
-  pendingSwingAnim = { who: 'partner', type: 'cut', color: '#38bdf8', timer: 0.34 };
+  pendingSwingAnim = { who: 'partner', type: 'backspin', color: '#38bdf8', timer: 0.34 };
   startSegment('near_to_opp', firstKey, 'partner', partnerX, partnerZ);
 }
 
@@ -293,7 +293,7 @@ function advanceRally() {
       updateBadges();
       return;
     }
-    const swingType = Math.random() < 0.5 ? 'drive' : 'cut';
+    const swingType = Math.random() < 0.5 ? 'topspin' : 'backspin';
     const nextKey = resolveReturnShot(s.shotKey, swingType);
     partnerX = s.endX;
     pendingSwingAnim = { who: 'partner', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
@@ -342,8 +342,8 @@ function drawBackground() {
   if (document.getElementById('guideCheck').checked) {
     const lines = [
       { z: Z_45,  color: 'rgba(56, 189, 248, 0.55)',  textColor: 'rgba(56, 189, 248, 0.95)',  label: '45cm (낮은/2배/4배 커트)' },
-      { z: Z_75,  color: 'rgba(251, 146, 60, 0.55)',  textColor: 'rgba(251, 146, 60, 0.95)',  label: '75cm (루프/중간 드라이브)' },
-      { z: Z_100, color: 'rgba(248, 113, 113, 0.55)', textColor: 'rgba(248, 113, 113, 0.95)', label: '100cm (파워 드라이브)' }
+      { z: Z_75,  color: 'rgba(251, 146, 60, 0.55)',  textColor: 'rgba(251, 146, 60, 0.95)',  label: '75cm (루프/중간 상회전)' },
+      { z: Z_100, color: 'rgba(248, 113, 113, 0.55)', textColor: 'rgba(248, 113, 113, 0.95)', label: '100cm (파워 상회전)' }
     ];
     ctx.save();
     ctx.setLineDash([6, 6]);
@@ -388,12 +388,12 @@ function drawBackground() {
   ctx.fill(); ctx.stroke();
 }
 
-function drawSwingArc(sc, isDrive, color, k) {
+function drawSwingArc(sc, isTopspin, color, k) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 4.5 * sc;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  if (isDrive) {
+  if (isTopspin) {
     const a0 = Math.PI * 0.35;
     const a1 = a0 - Math.PI * 0.85 * k;
     ctx.arc(10 * sc, -42 * sc, 44 * sc, a0, a1, true);
@@ -404,14 +404,14 @@ function drawSwingArc(sc, isDrive, color, k) {
   }
   ctx.stroke();
 
-  const ang = isDrive
+  const ang = isTopspin
     ? Math.PI * 0.35 - Math.PI * 0.85 * k
     : -Math.PI * 0.35 + Math.PI * 0.65 * k;
-  const rx = (isDrive ? 10 : 12) * sc + Math.cos(ang) * 42 * sc;
-  const ry = (isDrive ? -42 : -46) * sc + Math.sin(ang) * 42 * sc;
+  const rx = (isTopspin ? 10 : 12) * sc + Math.cos(ang) * 42 * sc;
+  const ry = (isTopspin ? -42 : -46) * sc + Math.sin(ang) * 42 * sc;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.ellipse(rx, ry, 10 * sc, 12 * sc, isDrive ? -0.35 : 0.75, 0, Math.PI * 2);
+  ctx.ellipse(rx, ry, 10 * sc, 12 * sc, isTopspin ? -0.35 : 0.75, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -440,7 +440,7 @@ function drawOpponent() {
 
   if (pendingSwingAnim && pendingSwingAnim.who === 'opp' && pendingSwingAnim.timer > 0) {
     const k = 1 - (pendingSwingAnim.timer / 0.38);
-    drawSwingArc(sc, pendingSwingAnim.type === 'drive', pendingSwingAnim.color, k);
+    drawSwingArc(sc, pendingSwingAnim.type === 'topspin', pendingSwingAnim.color, k);
   } else {
     ctx.fillStyle = '#e11d48';
     ctx.beginPath();
@@ -481,7 +481,7 @@ function drawPartner() {
 
   if (pendingSwingAnim && pendingSwingAnim.who === 'partner' && pendingSwingAnim.timer > 0) {
     const k = 1 - (pendingSwingAnim.timer / 0.34);
-    drawSwingArc(sc, pendingSwingAnim.type === 'drive', pendingSwingAnim.color, k);
+    drawSwingArc(sc, pendingSwingAnim.type === 'topspin', pendingSwingAnim.color, k);
   }
   ctx.restore();
 }
@@ -565,7 +565,7 @@ function checkSounds(t) {
   }
   if (t >= 0.01 && !playedEvents.has('h')) {
     playedEvents.add('h');
-    beep(seg.sh.type === 'drive' ? 420 : 620, 0.045, 0.12);
+    beep(seg.sh.type === 'topspin' ? 420 : 620, 0.045, 0.12);
   }
 }
 
@@ -598,12 +598,12 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-document.getElementById('btnDrive').addEventListener('click', () => executeMySwing('drive'));
-document.getElementById('btnCut').addEventListener('click', () => executeMySwing('cut'));
+document.getElementById('btnTopspin').addEventListener('click', () => executeMySwing('topspin'));
+document.getElementById('btnBackspin').addEventListener('click', () => executeMySwing('backspin'));
 document.getElementById('restartBtn').addEventListener('click', () => startNewRally());
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowLeft') executeMySwing('drive');
-  if (e.key === 'ArrowRight') executeMySwing('cut');
+  if (e.key === 'ArrowLeft') executeMySwing('topspin');
+  if (e.key === 'ArrowRight') executeMySwing('backspin');
 });
 document.getElementById('toggleBtn').addEventListener('click', (e) => {
   playing = !playing;
