@@ -206,7 +206,7 @@ let partnerX = -0.25;
 let partnerZ = Z_45;
 let partnerTargetZ = Z_45;
 let oppDotPos = 0;      // -1: 윗쪽(하향 스윙 준비), 0: 중간(대기/블록), +1: 아래쪽(상향 스윙 준비)
-let partnerDotPos = 0;  // -1: 윗쪽(하향 스윙 준비), 0: 중간, +1: 아래쪽(상향 스윙 준비)
+let partnerDotPos = 0;  // -1: 윗쪽(하향 스윙 준비), 0: 중간(대기/블록), +1: 아래쪽(상향 스윙 준비)
 let nextStarter = 'partner'; // 다시 시작 시 파트너 ↔ 상대방 교대
 let trail = [];
 let playedEvents = new Set();
@@ -251,6 +251,15 @@ function choosePartnerSwing(incomingShotKey) {
   return Math.random() < 0.5 ? 'topspin' : 'backspin';
 }
 
+// 파트너 응수 규칙 (루프 상회전 80% 블록 포함)
+function resolvePartnerShot(incomingShotKey) {
+  if (incomingShotKey === 'loopTopspin' && Math.random() < 0.80) {
+    return { shotKey: 'midTopspin', isBlock: true };
+  }
+  const swingType = choosePartnerSwing(incomingShotKey);
+  return { shotKey: resolveReturnShot(incomingShotKey, swingType), isBlock: false };
+}
+
 // 상대 응수 규칙 (Block 포함)
 function resolveOppShot(incomingShotKey) {
   const r = Math.random();
@@ -277,8 +286,10 @@ function resolveOppShot(incomingShotKey) {
     if (r < 0.60) return { shotKey: 'midTopspin', isBlock: true };
     return { shotKey: 'midTopspin', isBlock: false };
   }
+  // 루프 상회전: 80% 블록(→ 중간 상회전), 나머지 20%는 일반 맞상회전/4배 하회전
   if (incomingShotKey === 'loopTopspin') {
-    return { shotKey: r < 0.65 ? 'midTopspin' : 'backspin_4', isBlock: false };
+    if (r < 0.80) return { shotKey: 'midTopspin', isBlock: true };
+    return { shotKey: r < 0.90 ? 'midTopspin' : 'backspin_4', isBlock: false };
   }
   // 1x 하회전볼은 랜덤으로 무회전볼 포함 응수
   if (incomingShotKey === 'longBackspin' || incomingShotKey === 'shortBackspin') {
@@ -319,8 +330,9 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     if (hitter === 'partner') {
       partnerTargetZ = zEnd;
       // 파트너의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동용)
-      const swingType = choosePartnerSwing(shotKey);
-      nextShotKey = resolveReturnShot(shotKey, swingType);
+      const partnerNext = resolvePartnerShot(shotKey);
+      nextShotKey = partnerNext.shotKey;
+      nextIsBlock = partnerNext.isBlock;
     }
   }
 
@@ -422,10 +434,20 @@ function advanceRally() {
       updateBadges();
       return;
     }
-    const nextKey = s.nextShotKey || resolveReturnShot(s.shotKey, choosePartnerSwing(s.shotKey));
+    const partnerNext = s.nextShotKey
+      ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
+      : resolvePartnerShot(s.shotKey);
     partnerX = s.endX;
-    pendingSwingAnim = { who: 'partner', type: SHOTS[nextKey].swing, color: getSwingColor(nextKey), timer: 0.34, dur: 0.34 };
-    startSegment('near_to_opp', nextKey, 'partner', s.endX, partnerZ);
+    const swingType = partnerNext.isBlock ? 'block' : SHOTS[partnerNext.shotKey].swing;
+    const dur = partnerNext.isBlock ? 0.28 : 0.34;
+    pendingSwingAnim = {
+      who: 'partner',
+      type: swingType,
+      color: getSwingColor(partnerNext.shotKey, partnerNext.isBlock),
+      timer: dur,
+      dur
+    };
+    startSegment('near_to_opp', partnerNext.shotKey, 'partner', s.endX, partnerZ, partnerNext.isBlock);
   }
 }
 
@@ -457,9 +479,11 @@ function updateBadges() {
   }
 
   if (seg.direction === 'near_to_opp') {
-    turnBadge.textContent = seg.hitter === 'me' ? '내 타구 → 상대' : '파트너 타구 → 상대';
+    turnBadge.textContent = seg.hitter === 'me'
+      ? '내 타구 → 상대'
+      : (seg.isBlock ? '파트너 블록 → 상대' : '파트너 타구 → 상대');
     turnBadge.className = 'badge ' + seg.sh.type;
-    shotBadge.textContent = seg.sh.name;
+    shotBadge.textContent = (seg.isBlock ? '블록: ' : '') + seg.sh.name;
     shotBadge.className = 'badge ' + seg.sh.type;
   } else {
     turnBadge.textContent = seg.hitter === 'me' ? '내 차례 (다가오는 중)' : '파트너 차례';
@@ -663,7 +687,11 @@ function drawPartner() {
   } else {
     let targetPos = 0;
     if (seg && seg.direction === 'opp_to_near' && seg.hitter === 'partner' && elapsed >= seg.tBounce && seg.nextShotKey) {
-      targetPos = SHOTS[seg.nextShotKey].swing === 'topspin' ? 1 : -1;
+      if (seg.nextIsBlock) {
+        targetPos = 0; // 블록은 백스윙 없이 중간 유지
+      } else {
+        targetPos = SHOTS[seg.nextShotKey].swing === 'topspin' ? 1 : -1;
+      }
     }
     if (playing) {
       partnerDotPos += (targetPos - partnerDotPos) * 0.35;
