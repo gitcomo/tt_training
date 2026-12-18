@@ -180,6 +180,8 @@ let oppTargetZ = OPP_Z_45;
 let partnerX = -0.25;
 let partnerZ = Z_45;
 let partnerTargetZ = Z_45;
+let oppDotPos = 0;      // -1: 윗쪽(하향 스윙 준비), 0: 중간, +1: 아래쪽(상향 스윙 준비)
+let partnerDotPos = 0;  // -1: 윗쪽(하향 스윙 준비), 0: 중간, +1: 아래쪽(상향 스윙 준비)
 let trail = [];
 let playedEvents = new Set();
 let pendingSwingAnim = null;
@@ -188,7 +190,7 @@ let pendingSwingAnim = null;
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
 
-  // 2배 커트는 45cm에서 치고 중간 상회전로 되돌림
+  // 2배 커트는 45cm에서 치고 중간 상회전으로 되돌림
   if (incomingShotKey === 'backspin_2') return 'midTopspin';
 
   if (swingType === 'topspin') {
@@ -234,21 +236,29 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null) {
   const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
 
   let zStart, zEnd;
+  let nextShotKey = null;
+
   if (direction === 'near_to_opp') {
     zStart = startZ !== null ? startZ : (hitter === 'partner' ? partnerZ : Z_75);
     oppTargetZ = getOppZForShot(shotKey);
     zEnd = oppTargetZ;
+    // 상대방의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동용)
+    nextShotKey = resolveOppShot(shotKey);
   } else {
     zStart = startZ !== null ? startZ : oppZ;
     zEnd = getTargetZForShot(shotKey);
     if (hitter === 'partner') {
       partnerTargetZ = zEnd;
+      // 파트너의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동용)
+      const swingType = Math.random() < 0.5 ? 'topspin' : 'backspin';
+      nextShotKey = resolveReturnShot(shotKey, swingType);
     }
   }
 
   seg = {
     direction, shotKey, sh, hitter,
     startX, endX, bounceZ, zStart, zEnd,
+    nextShotKey,
     tBounce: sh.preT,
     tHitEnd: sh.preT + sh.postT
   };
@@ -267,6 +277,8 @@ function startNewRally() {
   partnerZ = partnerTargetZ;
   oppTargetZ = getOppZForShot(firstKey);
   oppZ = oppTargetZ;
+  oppDotPos = 0;
+  partnerDotPos = 0;
   pendingSwingAnim = { who: 'partner', type: 'backspin', color: '#38bdf8', timer: 0.34 };
   startSegment('near_to_opp', firstKey, 'partner', partnerX, partnerZ);
 }
@@ -282,7 +294,7 @@ function executeMySwing(swingType) {
 function advanceRally() {
   const s = seg;
   if (s.direction === 'near_to_opp') {
-    const oppShotKey = resolveOppShot(s.shotKey);
+    const oppShotKey = s.nextShotKey || resolveOppShot(s.shotKey);
     const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
     pendingSwingAnim = { who: 'opp', type: SHOTS[oppShotKey].type, color: SHOTS[oppShotKey].color, timer: 0.38 };
     startSegment('opp_to_near', oppShotKey, nextTarget, s.endX, oppZ);
@@ -293,8 +305,7 @@ function advanceRally() {
       updateBadges();
       return;
     }
-    const swingType = Math.random() < 0.5 ? 'topspin' : 'backspin';
-    const nextKey = resolveReturnShot(s.shotKey, swingType);
+    const nextKey = s.nextShotKey || resolveReturnShot(s.shotKey, Math.random() < 0.5 ? 'topspin' : 'backspin');
     partnerX = s.endX;
     pendingSwingAnim = { who: 'partner', type: SHOTS[nextKey].type, color: SHOTS[nextKey].color, timer: 0.34 };
     startSegment('near_to_opp', nextKey, 'partner', s.endX, partnerZ);
@@ -438,13 +449,24 @@ function drawOpponent() {
   ctx.arc(0, -84 * sc, 16 * sc, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
 
-  if (pendingSwingAnim && pendingSwingAnim.who === 'opp' && pendingSwingAnim.timer > 0) {
+  const isSwinging = pendingSwingAnim && pendingSwingAnim.who === 'opp' && pendingSwingAnim.timer > 0;
+  if (isSwinging) {
+    oppDotPos = 0; // 스윙 종료 후 중간에 다시 표시되도록 초기화
     const k = 1 - (pendingSwingAnim.timer / 0.38);
     drawSwingArc(sc, pendingSwingAnim.type === 'topspin', pendingSwingAnim.color, k);
   } else {
+    let targetPos = 0;
+    if (seg.direction === 'near_to_opp' && elapsed >= seg.tBounce && seg.nextShotKey) {
+      targetPos = SHOTS[seg.nextShotKey].type === 'topspin' ? 1 : -1;
+    }
+    if (playing) {
+      oppDotPos += (targetPos - oppDotPos) * 0.35;
+      if (Math.abs(targetPos - oppDotPos) < 0.01) oppDotPos = targetPos;
+    }
+    const dotY = (-38 + oppDotPos * 26) * sc;
     ctx.fillStyle = '#e11d48';
     ctx.beginPath();
-    ctx.ellipse(30 * sc, -44 * sc, 8 * sc, 10 * sc, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(30 * sc, dotY, 8 * sc, 10 * sc, 0.2, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -479,9 +501,26 @@ function drawPartner() {
   ctx.arc(0, -76 * sc, 17 * sc, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
 
-  if (pendingSwingAnim && pendingSwingAnim.who === 'partner' && pendingSwingAnim.timer > 0) {
+  const isSwinging = pendingSwingAnim && pendingSwingAnim.who === 'partner' && pendingSwingAnim.timer > 0;
+  if (isSwinging) {
+    partnerDotPos = 0; // 스윙 종료 후 중간에 다시 표시되도록 초기화
     const k = 1 - (pendingSwingAnim.timer / 0.34);
     drawSwingArc(sc, pendingSwingAnim.type === 'topspin', pendingSwingAnim.color, k);
+  } else {
+    let targetPos = 0;
+    if (seg.direction === 'opp_to_near' && seg.hitter === 'partner' && elapsed >= seg.tBounce && seg.nextShotKey) {
+      targetPos = SHOTS[seg.nextShotKey].type === 'topspin' ? 1 : -1;
+    }
+    if (playing) {
+      partnerDotPos += (targetPos - partnerDotPos) * 0.35;
+      if (Math.abs(targetPos - partnerDotPos) < 0.01) partnerDotPos = targetPos;
+    }
+    const dotY = (-29 + partnerDotPos * 26) * sc;
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#e11d48';
+    ctx.beginPath();
+    ctx.ellipse(34 * sc, dotY, 8 * sc, 10 * sc, 0.2, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
