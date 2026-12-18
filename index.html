@@ -61,7 +61,7 @@
 </head>
 <body>
 <div class="wrap">
-  <canvas id="court" width="500" height="800" title="클릭하여 다시 시작"></canvas>
+  <canvas id="court" width="500" height="800" title="클릭하여 3초 뒤 다시 시작"></canvas>
 
   <div class="action-area">
     <div class="swing-bar">
@@ -132,22 +132,36 @@ function getDisplayBallColor(s, t) {
   return s.sh.color;
 }
 
-// 구질별 내 코트(파트너/공) 목표 거리선 (무회전 및 커트 계열은 45cm 선)
+// 구질별 내 코트(파트너/공) 목표 거리선 (무회전·커트·루프 상회전은 45cm 선)
 function getTargetZForShot(shotKey) {
-  if (shotKey === 'noSpin' || shotKey === 'shortBackspin' || shotKey === 'longBackspin' || shotKey === 'backspin_2' || shotKey === 'backspin_4') {
+  if (
+    shotKey === 'noSpin' ||
+    shotKey === 'shortBackspin' ||
+    shotKey === 'longBackspin' ||
+    shotKey === 'backspin_2' ||
+    shotKey === 'backspin_4' ||
+    shotKey === 'loopTopspin'
+  ) {
     return Z_45;
   }
   if (shotKey === 'powerTopspin') return Z_100;
-  return Z_75; // midTopspin, loopTopspin
+  return Z_75; // midTopspin
 }
 
 // 구질별 상대방 쪽 목표 거리
 function getOppZForShot(shotKey) {
-  if (shotKey === 'noSpin' || shotKey === 'shortBackspin' || shotKey === 'longBackspin' || shotKey === 'backspin_2' || shotKey === 'backspin_4') {
+  if (
+    shotKey === 'noSpin' ||
+    shotKey === 'shortBackspin' ||
+    shotKey === 'longBackspin' ||
+    shotKey === 'backspin_2' ||
+    shotKey === 'backspin_4' ||
+    shotKey === 'loopTopspin'
+  ) {
     return OPP_Z_45;
   }
   if (shotKey === 'powerTopspin') return OPP_Z_100;
-  return OPP_Z_75; // midTopspin, loopTopspin
+  return OPP_Z_75; // midTopspin
 }
 
 function project(x, z, y = 0) {
@@ -178,6 +192,8 @@ function beep(freq, dur = 0.05, vol = 0.12) {
 
 let playing = true;
 let waitingForInput = false;
+let countdown = 0;
+let lastCountdownInt = 0;
 let lastTime = performance.now();
 let seg = null;
 let elapsed = 0;
@@ -313,6 +329,23 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null) {
   updateBadges();
 }
 
+function scheduleRestart() {
+  if (!playing) {
+    playing = true;
+    document.getElementById('toggleBtn').textContent = '일시정지';
+  }
+  countdown = 3.0;
+  lastCountdownInt = 3;
+  seg = null;
+  trail = [];
+  pendingSwingAnim = null;
+  oppDotPos = 0;
+  partnerDotPos = 0;
+  setWaitingUI(false);
+  beep(660, 0.05, 0.08);
+  updateBadges();
+}
+
 function startNewRally() {
   if (!playing) {
     playing = true;
@@ -342,7 +375,8 @@ function startNewRally() {
     partnerTargetZ = getTargetZForShot(firstKey);
     partnerZ = partnerTargetZ;
     pendingSwingAnim = { who: 'opp', type: 'backspin', color: getSwingColor(firstKey), timer: 0.38 };
-    startSegment('opp_to_near', firstKey, 'me', oppX, oppZ);
+    // 상대가 먼저 공을 치면 파트너가 먼저 받음
+    startSegment('opp_to_near', firstKey, 'partner', oppX, oppZ);
   }
 }
 
@@ -379,6 +413,17 @@ function updateBadges() {
   const turnBadge = document.getElementById('turnBadge');
   const shotBadge = document.getElementById('shotBadge');
   const blind = document.getElementById('blindCheck').checked;
+
+  if (countdown > 0) {
+    const sec = Math.ceil(countdown);
+    const who = nextStarter === 'partner' ? '파트너' : '상대';
+    turnBadge.textContent = `${sec}초 뒤 시작 (${who} 선공)`;
+    turnBadge.className = 'badge wait';
+    shotBadge.textContent = '준비 중...';
+    shotBadge.className = 'badge';
+    return;
+  }
+
   if (!seg) return;
 
   if (waitingForInput) {
@@ -415,8 +460,8 @@ function drawBackground() {
 
   if (document.getElementById('guideCheck').checked) {
     const lines = [
-      { z: Z_45,  color: 'rgba(56, 189, 248, 0.55)',  textColor: 'rgba(56, 189, 248, 0.95)',  label: '45cm (무회전/커트)' },
-      { z: Z_75,  color: 'rgba(251, 146, 60, 0.55)',  textColor: 'rgba(251, 146, 60, 0.95)',  label: '75cm (루프/중간 상회전)' },
+      { z: Z_45,  color: 'rgba(56, 189, 248, 0.55)',  textColor: 'rgba(56, 189, 248, 0.95)',  label: '45cm (무회전/커트/루프)' },
+      { z: Z_75,  color: 'rgba(251, 146, 60, 0.55)',  textColor: 'rgba(251, 146, 60, 0.95)',  label: '75cm (중간 상회전)' },
       { z: Z_100, color: 'rgba(248, 113, 113, 0.55)', textColor: 'rgba(248, 113, 113, 0.95)', label: '100cm (파워 상회전)' }
     ];
     ctx.save();
@@ -490,8 +535,10 @@ function drawSwingArc(sc, isTopspin, color, k) {
 }
 
 function drawOpponent() {
-  const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
-  oppX += (targetX - oppX) * 0.25;
+  if (seg) {
+    const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
+    oppX += (targetX - oppX) * 0.25;
+  }
   oppZ += (oppTargetZ - oppZ) * 0.25;
   if (Math.abs(oppTargetZ - oppZ) < 0.008) oppZ = oppTargetZ;
 
@@ -519,7 +566,7 @@ function drawOpponent() {
     drawSwingArc(sc, pendingSwingAnim.type === 'topspin', pendingSwingAnim.color, k);
   } else {
     let targetPos = 0;
-    if (seg.direction === 'near_to_opp' && elapsed >= seg.tBounce && seg.nextShotKey) {
+    if (seg && seg.direction === 'near_to_opp' && elapsed >= seg.tBounce && seg.nextShotKey) {
       targetPos = SHOTS[seg.nextShotKey].swing === 'topspin' ? 1 : -1;
     }
     if (playing) {
@@ -571,7 +618,7 @@ function drawPartner() {
     drawSwingArc(sc, pendingSwingAnim.type === 'topspin', pendingSwingAnim.color, k);
   } else {
     let targetPos = 0;
-    if (seg.direction === 'opp_to_near' && seg.hitter === 'partner' && elapsed >= seg.tBounce && seg.nextShotKey) {
+    if (seg && seg.direction === 'opp_to_near' && seg.hitter === 'partner' && elapsed >= seg.tBounce && seg.nextShotKey) {
       targetPos = SHOTS[seg.nextShotKey].swing === 'topspin' ? 1 : -1;
     }
     if (playing) {
@@ -585,6 +632,30 @@ function drawPartner() {
     ctx.ellipse(34 * sc, dotY, 8 * sc, 10 * sc, 0.2, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
+}
+
+function drawCountdown() {
+  const sec = Math.ceil(countdown);
+  const who = nextStarter === 'partner' ? '파트너 선공' : '상대 선공';
+  ctx.save();
+  ctx.fillStyle = 'rgba(13, 18, 24, 0.72)';
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - 90, H / 2 - 64, 180, 128, 16);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#facc15';
+  ctx.font = 'bold 64px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(sec), W / 2, H / 2 - 10);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = 'bold 16px sans-serif';
+  ctx.fillText(who, W / 2, H / 2 + 40);
   ctx.restore();
 }
 
@@ -676,13 +747,27 @@ function loop(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
-  if (playing && seg && !waitingForInput) {
-    const speed = parseFloat(document.getElementById('speedSelect').value);
-    elapsed += dt * speed;
-    if (pendingSwingAnim) pendingSwingAnim.timer -= dt * speed;
-    checkSounds(elapsed);
-    updateBadges();
-    if (elapsed >= seg.tHitEnd) advanceRally();
+  if (playing) {
+    if (countdown > 0) {
+      countdown -= dt;
+      const curInt = Math.ceil(countdown);
+      if (curInt > 0 && curInt < lastCountdownInt) {
+        lastCountdownInt = curInt;
+        beep(660, 0.05, 0.08);
+      }
+      updateBadges();
+      if (countdown <= 0) {
+        countdown = 0;
+        startNewRally();
+      }
+    } else if (seg && !waitingForInput) {
+      const speed = parseFloat(document.getElementById('speedSelect').value);
+      elapsed += dt * speed;
+      if (pendingSwingAnim) pendingSwingAnim.timer -= dt * speed;
+      checkSounds(elapsed);
+      updateBadges();
+      if (elapsed >= seg.tHitEnd) advanceRally();
+    }
   }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -691,17 +776,20 @@ function loop(now) {
   ctx.rotate(Math.PI / 2);
 
   drawBackground();
+  drawOpponent();
+  drawPartner();
   if (seg) {
-    drawOpponent();
-    drawPartner();
     drawBall(elapsed);
+  }
+  if (countdown > 0) {
+    drawCountdown();
   }
 
   ctx.restore();
   requestAnimationFrame(loop);
 }
 
-canvas.addEventListener('click', () => startNewRally());
+canvas.addEventListener('click', () => scheduleRestart());
 document.getElementById('btnTopspin').addEventListener('click', () => executeMySwing('topspin'));
 document.getElementById('btnBackspin').addEventListener('click', () => executeMySwing('backspin'));
 window.addEventListener('keydown', (e) => {
