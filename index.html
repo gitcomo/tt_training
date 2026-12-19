@@ -290,8 +290,8 @@ function resolveAiShot(incomingShotKey) {
   // 중간 상회전: 10% 하회전 커트, 35% 블록(→ 무회전), 30% 파워 상회전, 25% 중간 상회전
   if (incomingShotKey === 'midTopspin') {
     if (r < 0.10) return { shotKey: 'longBackspin', isBlock: false };
-    if (r < 0.45) return { shotKey: 'noSpin', isBlock: true };
-    return { shotKey: r < 0.75 ? 'powerTopspin' : 'midTopspin', isBlock: false };
+    if (r < 0.20) return { shotKey: 'noSpin', isBlock: true };
+    return { shotKey: r < 0.65 ? 'powerTopspin' : 'midTopspin', isBlock: false };
   }
   // 파워 상회전: 20% 상향 스윙(→ 파워 상회전), 80% 블록(→ 중간 상회전)
   if (incomingShotKey === 'powerTopspin') {
