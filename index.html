@@ -142,14 +142,14 @@ const OPP_Z_75 = -0.17;
 const OPP_Z_100 = -0.29;
 
 const SHOTS = {
-  noSpin:          { name: '무회전',         type: 'nospin',   swing: 'backspin', color: '#a3e635', bounceZ: 0.85, netH: 0.13,        preT: 0.46, postT: 0.46, postH: 0.15, drop: 1.05 },
-  shortBackspin:   { name: '짧은 하회전(1×)', type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.65, netH: 0.13,        preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
-  longBackspin:    { name: '긴 하회전(1×)',   type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.89, netH: 0.11,        preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
-  backspin_2:      { name: '하회전(네트×2)',  type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.78, netH: NET_H * 2.0, preT: 0.52, postT: 0.48, postH: 0.18, drop: 0.90 },
-  backspin_4:      { name: '하회전(네트×4)',  type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.82, netH: NET_H * 4.0, preT: 0.68, postT: 0.50, postH: 0.30, drop: 0.95 },
-  loopTopspin:     { name: '루프 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.81, netH: 0.29,        preT: 0.54, postT: 0.32, postH: 0.24, drop: 1.75 },
-  midTopspin:      { name: '중간 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.86, netH: 0.18,        preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
-  powerTopspin:    { name: '파워 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.93, netH: 0.08,        preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
+  noSpin:          { name: '무회전',         type: 'nospin',   swing: 'backspin', color: '#a3e635', bounceZ: 0.85,                             netH: 0.13,        preT: 0.46, postT: 0.46, postH: 0.15, drop: 1.05 },
+  shortBackspin:   { name: '짧은 하회전(1×)', type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.65,                             netH: 0.13,        preT: 0.52, postT: 0.58, postH: 0.11, drop: 0.85 },
+  longBackspin:    { name: '긴 하회전(1×)',   type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.89,                             netH: 0.11,        preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
+  backspin_2:      { name: '하회전(네트×2)',  type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.78, bounceRange: [0.64, 0.91],  netH: NET_H * 2.0, preT: 0.52, postT: 0.48, postH: 0.18, drop: 0.90 },
+  backspin_4:      { name: '하회전(네트×4)',  type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.82, bounceRange: [0.65, 0.92],  netH: NET_H * 4.0, preT: 0.68, postT: 0.50, postH: 0.30, drop: 0.95 },
+  loopTopspin:     { name: '루프 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.81,                             netH: 0.29,        preT: 0.54, postT: 0.32, postH: 0.24, drop: 1.75 },
+  midTopspin:      { name: '중간 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.86,                             netH: 0.18,        preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
+  powerTopspin:    { name: '파워 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.93,                             netH: 0.08,        preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
 
 function getSwingColor(shotKey, isBlock = false) {
@@ -293,7 +293,7 @@ function resolveAiShot(incomingShotKey) {
   if (incomingShotKey === 'backspin_2') {
     return { shotKey: r < 0.60 ? 'midTopspin' : 'longBackspin', isBlock: false }; // 하향 시 2x → 1x
   }
-  // 중간 상회전: 10% 하회전 커트, 35% 블록(→ 무회전), 30% 파워 상회전, 25% 중간 상회전
+  // 중간 상회전: 10% 하회전 커트, 10% 블록(→ 무회전), 45% 파워 상회전, 35% 중간 상회전
   if (incomingShotKey === 'midTopspin') {
     if (r < 0.10) return { shotKey: 'longBackspin', isBlock: false };
     if (r < 0.20) return { shotKey: 'noSpin', isBlock: true };
@@ -357,7 +357,15 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
   const endX = (fixedOpts && fixedOpts.endX !== undefined)
     ? fixedOpts.endX
     : (Math.random() - 0.5) * 0.68;
-  const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
+
+  const bounceZ = (fixedOpts && fixedOpts.bounceZ !== undefined)
+    ? fixedOpts.bounceZ
+    : (() => {
+        const baseZ = sh.bounceRange
+          ? sh.bounceRange[0] + Math.random() * (sh.bounceRange[1] - sh.bounceRange[0])
+          : sh.bounceZ;
+        return direction === 'near_to_opp' ? (1.0 - baseZ) : baseZ;
+      })();
 
   let zStart, zEnd;
   let nextShotKey = null;
@@ -395,6 +403,7 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
       isBlock,
       startX,
       endX,
+      bounceZ,
       zStart,
       oppX,
       oppZ,
@@ -407,7 +416,8 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
       swingAnim: pendingSwingAnim
         ? { ...pendingSwingAnim, timer: pendingSwingAnim.dur }
         : null,
-      oppReturnEndX: null
+      oppReturnEndX: null,
+      oppReturnBounceZ: null
     };
     updateReplayBtn();
   }
@@ -457,6 +467,7 @@ function replayLastPartnerHit() {
     snap.isBlock,
     {
       endX: snap.endX,
+      bounceZ: snap.bounceZ,
       nextShotKey: snap.nextShotKey,
       nextIsBlock: snap.nextIsBlock
     }
@@ -549,11 +560,12 @@ function advanceRally() {
       };
     }
     const fixedOppReturn = (s.hitter === 'partner' && lastPartnerHit && lastPartnerHit.oppReturnEndX !== null)
-      ? { endX: lastPartnerHit.oppReturnEndX }
+      ? { endX: lastPartnerHit.oppReturnEndX, bounceZ: lastPartnerHit.oppReturnBounceZ }
       : null;
     startSegment('opp_to_near', oppNext.shotKey, nextTarget, s.endX, oppZ, oppNext.isBlock, fixedOppReturn);
     if (s.hitter === 'partner' && lastPartnerHit && lastPartnerHit.oppReturnEndX === null) {
       lastPartnerHit.oppReturnEndX = seg.endX;
+      lastPartnerHit.oppReturnBounceZ = seg.bounceZ;
     }
   } else {
     if (s.hitter === 'me') {
@@ -924,19 +936,24 @@ function drawBall(t) {
 
   const b = getBallState(t);
 
-  // 바운스 이후(postH)가 네트 통과(netH)와 비슷한 체감 크기를 갖도록 보정
-  const isPostBounce = t >= s.tBounce;
-  const effY = isPostBounce ? b.y * 1.55 : b.y;
+  // 2x·4x 백스핀에만 높이 기반 공 크기 과장 적용
+  const isHighBackspin = s.shotKey === 'backspin_2' || s.shotKey === 'backspin_4';
+  let heightScale = 1;
+  if (isHighBackspin) {
+    const isPostBounce = t >= s.tBounce;
+    const effY = isPostBounce ? b.y * 1.55 : b.y;
+    const excess = Math.max(0, effY - 0.17);
+    heightScale = Math.min(3.2, 1 + excess * 6.5);
+  }
 
-  // 1x 정점(effY ≈ 0.17)까지는 1.0배 유지, 그 이상부터 과장 확대 (최대 3.2배)
-  const excess = Math.max(0, effY - 0.17);
-  const heightScale = Math.min(3.2, 1 + excess * 6.5);
-
-  // 높이에 따라 그림자 이격 거리 확대 + 크기 축소 + 투명도 감소
-  const shadowOffsetZ = b.y * 0.75;
+  const shadowOffsetZ = b.y * (isHighBackspin ? 0.75 : 0.55);
   const sh = project(b.x, b.z + shadowOffsetZ, -0.06);
-  const shadowAlpha = Math.max(0.08, 0.58 - b.y * 1.1);
-  const shadowScale = Math.max(0.45, 1 - b.y * 1.0);
+  const shadowAlpha = isHighBackspin
+    ? Math.max(0.08, 0.58 - b.y * 1.1)
+    : Math.max(0.14, 0.58 - b.y * 0.9);
+  const shadowScale = isHighBackspin
+    ? Math.max(0.45, 1 - b.y * 1.0)
+    : 1;
   ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
   ctx.beginPath();
   ctx.ellipse(
@@ -1069,9 +1086,9 @@ startNewRally();
 requestAnimationFrame(loop);
 
 if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
-    });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js');
+  });
 }
 </script>
 </body>
