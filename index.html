@@ -254,8 +254,9 @@ function resolveReturnShot(incomingShotKey, swingType) {
   }
 
   if (swingType === 'topspin') {
-    if (incomingShotKey === 'backspin_2') return 'midTopspin';
-    if (incomingType === 'backspin') return 'loopTopspin';         // 하회전 → 루프 상회전
+    if (incomingShotKey === 'backspin_4') return 'powerTopspin';   // 4x 하회전 → 파워 상회전
+    if (incomingShotKey === 'backspin_2') return 'midTopspin';     // 2x 하회전 → 중간 상회전
+    if (incomingType === 'backspin') return 'loopTopspin';         // 1x 하회전 → 루프 상회전
     if (incomingShotKey === 'midTopspin') return 'powerTopspin';   // 중간 → 파워 상회전
     return 'midTopspin';                                           // 루프/파워 → 중간 상회전
   }
@@ -310,7 +311,7 @@ function resolveOppShot(incomingShotKey) {
     return { shotKey: r < 0.75 ? 'backspin_2' : 'backspin_4', isBlock: false };
   }
   if (incomingShotKey === 'backspin_4') {
-    return { shotKey: r < 0.60 ? 'powerTopspin' : 'backspin_2', isBlock: false }; // 하향 시 4x → 2x
+    return { shotKey: r < 0.60 ? 'powerTopspin' : 'backspin_2', isBlock: false }; // 상향 시 파워 상회전, 하향 시 4x → 2x
   }
   if (incomingShotKey === 'backspin_2') {
     return { shotKey: r < 0.60 ? 'midTopspin' : 'longBackspin', isBlock: false }; // 하향 시 2x → 1x
