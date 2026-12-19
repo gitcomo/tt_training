@@ -147,7 +147,7 @@ const SHOTS = {
   longBackspin:    { name: '긴 하회전(1×)',   type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.89,                             netH: 0.11,        preT: 0.48, postT: 0.50, postH: 0.11, drop: 0.90 },
   backspin_2:      { name: '하회전(네트×2)',  type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.78, bounceRange: [0.64, 0.91],  netH: NET_H * 2.0, preT: 0.52, postT: 0.48, postH: 0.18, drop: 0.90 },
   backspin_4:      { name: '하회전(네트×4)',  type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.82, bounceRange: [0.65, 0.92],  netH: NET_H * 4.0, preT: 0.68, postT: 0.50, postH: 0.30, drop: 0.95 },
-  loopTopspin:     { name: '루프 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.81,                             netH: 0.29,        preT: 0.54, postT: 0.32, postH: 0.24, drop: 1.75 },
+  loopTopspin:     { name: '루프 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.92, bounceRange: [0.89, 0.96],  netH: 0.29,        preT: 0.54, postT: 0.26, postH: 0.24, drop: 1.75, risingHit: true },
   midTopspin:      { name: '중간 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.86,                             netH: 0.18,        preT: 0.40, postT: 0.28, postH: 0.18, drop: 1.45 },
   powerTopspin:    { name: '파워 상회전',     type: 'topspin',  swing: 'topspin',  color: '#fb923c', bounceZ: 0.93,                             netH: 0.08,        preT: 0.30, postT: 0.22, postH: 0.13, drop: 1.30 }
 };
@@ -912,9 +912,10 @@ function getBallState(t) {
   const u = waitingForInput ? 1 : Math.min(1, (t - s.tBounce) / (s.tHitEnd - s.tBounce));
   const x = s.startX + (s.endX - s.startX) * (0.72 + 0.28 * u);
   const z = s.bounceZ + (s.zEnd - s.bounceZ) * u;
-  const y = Math.sin(u * Math.PI) * sh.postH;
-  return { x, z, y: Math.max(0, y), color };
-}
+  const y = sh.risingHit
+    ? Math.sin(u * Math.PI * 0.5) * sh.postH
+    : Math.sin(u * Math.PI) * sh.postH;
+  return { x, z, y: Math.max(0, y), color };}
 
 function drawBounceRing(x, z, age) {
   if (age < 0 || age > 0.32) return;
