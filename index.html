@@ -117,6 +117,10 @@ const ctx = canvas.getContext('2d');
 const W = 800, H = 500;
 const NET_H = 0.11;
 
+// 타구 임팩트보다 미리 스윙 애니메이션을 시작하는 선행 시간(초)
+// (최소 postT인 0.22초보다 작게 설정해야 바운스 이후에 스윙이 시작됨)
+const SWING_LEAD = 0.08;
+
 // 가상의 거리선 깊이(z) 기준 (테이블과 같은 높이 y = 0)
 const Z_45 = 1.12;
 const Z_75 = 1.24;
@@ -334,6 +338,33 @@ function setWaitingUI(isWaiting) {
   document.getElementById('btnBackspin').classList.toggle('pulse', isWaiting);
 }
 
+// 타구 직전 선행 스윙 트리거
+function triggerPreSwing(s) {
+  if (!s.nextShotKey) return;
+
+  if (s.direction === 'near_to_opp') {
+    playedEvents.add('preSwing');
+    const dur = s.nextIsBlock ? 0.28 : 0.38;
+    pendingSwingAnim = {
+      who: 'opp',
+      type: s.nextIsBlock ? 'block' : SHOTS[s.nextShotKey].swing,
+      color: getSwingColor(s.nextShotKey, s.nextIsBlock),
+      timer: dur,
+      dur
+    };
+  } else if (s.direction === 'opp_to_near' && s.hitter === 'partner') {
+    playedEvents.add('preSwing');
+    const dur = s.nextIsBlock ? 0.28 : 0.34;
+    pendingSwingAnim = {
+      who: 'partner',
+      type: s.nextIsBlock ? 'block' : SHOTS[s.nextShotKey].swing,
+      color: getSwingColor(s.nextShotKey, s.nextIsBlock),
+      timer: dur,
+      dur
+    };
+  }
+}
+
 function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock = false, fixedOpts = null) {
   const sh = SHOTS[shotKey];
   const endX = (fixedOpts && fixedOpts.endX !== undefined)
@@ -349,7 +380,7 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     zStart = startZ !== null ? startZ : (hitter === 'partner' ? partnerZ : Z_75);
     oppTargetZ = getOppZForShot(shotKey);
     zEnd = oppTargetZ;
-    // 상대방의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동용)
+    // 상대방의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동 및 선행 스윙용)
     if (fixedOpts && fixedOpts.nextShotKey) {
       nextShotKey = fixedOpts.nextShotKey;
       nextIsBlock = !!fixedOpts.nextIsBlock;
@@ -363,14 +394,14 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     zEnd = getTargetZForShot(shotKey);
     if (hitter === 'partner') {
       partnerTargetZ = zEnd;
-      // 파트너의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동용)
+      // 파트너의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동 및 선행 스윙용)
       const partnerNext = resolvePartnerShot(shotKey);
       nextShotKey = partnerNext.shotKey;
       nextIsBlock = partnerNext.isBlock;
     }
   }
 
-  // 파트너의 신규 타구 시 리플레이 스냅샷 저장
+  // 파트너의 신규 타구 시 리플레이 스냅샷 저장 (리플레이 시 전체 스윙이 보이도록 timer는 dur로 저장)
   if (direction === 'near_to_opp' && hitter === 'partner' && !fixedOpts) {
     lastPartnerHit = {
       shotKey,
@@ -386,7 +417,9 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
       partnerTargetZ,
       nextShotKey,
       nextIsBlock,
-      swingAnim: pendingSwingAnim ? { ...pendingSwingAnim } : null,
+      swingAnim: pendingSwingAnim
+        ? { ...pendingSwingAnim, timer: pendingSwingAnim.dur }
+        : null,
       oppReturnEndX: null
     };
     updateReplayBtn();
@@ -510,20 +543,24 @@ function executeMySwing(swingType) {
 
 function advanceRally() {
   const s = seg;
+  const hadPreSwing = playedEvents.has('preSwing');
+
   if (s.direction === 'near_to_opp') {
     const oppNext = s.nextShotKey
       ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
       : resolveOppShot(s.shotKey);
     const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
-    const swingType = oppNext.isBlock ? 'block' : SHOTS[oppNext.shotKey].swing;
-    const dur = oppNext.isBlock ? 0.28 : 0.38;
-    pendingSwingAnim = {
-      who: 'opp',
-      type: swingType,
-      color: getSwingColor(oppNext.shotKey, oppNext.isBlock),
-      timer: dur,
-      dur
-    };
+    if (!hadPreSwing) {
+      const swingType = oppNext.isBlock ? 'block' : SHOTS[oppNext.shotKey].swing;
+      const dur = oppNext.isBlock ? 0.28 : 0.38;
+      pendingSwingAnim = {
+        who: 'opp',
+        type: swingType,
+        color: getSwingColor(oppNext.shotKey, oppNext.isBlock),
+        timer: dur,
+        dur
+      };
+    }
     const fixedOppReturn = (s.hitter === 'partner' && lastPartnerHit && lastPartnerHit.oppReturnEndX !== null)
       ? { endX: lastPartnerHit.oppReturnEndX }
       : null;
@@ -543,15 +580,17 @@ function advanceRally() {
       : resolvePartnerShot(s.shotKey);
     partnerX = s.endX;
     partnerZ = s.zEnd;
-    const swingType = partnerNext.isBlock ? 'block' : SHOTS[partnerNext.shotKey].swing;
-    const dur = partnerNext.isBlock ? 0.28 : 0.34;
-    pendingSwingAnim = {
-      who: 'partner',
-      type: swingType,
-      color: getSwingColor(partnerNext.shotKey, partnerNext.isBlock),
-      timer: dur,
-      dur
-    };
+    if (!hadPreSwing) {
+      const swingType = partnerNext.isBlock ? 'block' : SHOTS[partnerNext.shotKey].swing;
+      const dur = partnerNext.isBlock ? 0.28 : 0.34;
+      pendingSwingAnim = {
+        who: 'partner',
+        type: swingType,
+        color: getSwingColor(partnerNext.shotKey, partnerNext.isBlock),
+        timer: dur,
+        dur
+      };
+    }
     startSegment('near_to_opp', partnerNext.shotKey, 'partner', s.endX, s.zEnd, partnerNext.isBlock);
   }
 }
@@ -967,6 +1006,12 @@ function loop(now) {
       const speed = parseFloat(document.getElementById('speedSelect').value);
       elapsed += dt * speed;
       if (pendingSwingAnim) pendingSwingAnim.timer -= dt * speed;
+
+      // 타구 임팩트 SWING_LEAD초 전에 선행 스윙 시작
+      if (elapsed >= seg.tHitEnd - SWING_LEAD && !playedEvents.has('preSwing')) {
+        triggerPreSwing(seg);
+      }
+
       checkSounds(elapsed);
       updateBadges();
       if (elapsed >= seg.tHitEnd) advanceRally();
