@@ -924,24 +924,37 @@ function drawBall(t) {
 
   const b = getBallState(t);
 
+  // 바운스 이후(postH)는 네트 통과(netH)보다 절대 높이가 낮으므로 보정 계수 적용
+  const isPostBounce = t >= s.tBounce;
+  const effY = isPostBounce ? b.y * 1.45 : b.y;
+
+  // 1x 수준(effY ≈ 0.15)까지는 기본 크기 유지, 그 이상(2x·4x)부터 과장 확대
+  const heightScale = 1 + effY * 0.45 + Math.max(0, effY - 0.15) * 2.1;
+
   const shadowOffsetZ = b.y * 0.55;
   const sh = project(b.x, b.z + shadowOffsetZ, -0.06);
-  const shadowAlpha = Math.max(0.14, 0.58 - b.y * 0.9);
+  const shadowAlpha = Math.max(0.12, 0.58 - b.y * 0.9);
+  const shadowScale = Math.max(0.65, 1 - b.y * 0.65);
   ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
   ctx.beginPath();
-  ctx.ellipse(sh.x, sh.y, 7.5 * sh.scale, 3.5 * sh.scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    sh.x, sh.y,
+    7.5 * sh.scale * shadowScale,
+    3.5 * sh.scale * shadowScale,
+    0, 0, Math.PI * 2
+  );
   ctx.fill();
 
   const p = project(b.x, b.z, b.y);
   if (!waitingForInput) {
-    trail.push({ x: p.x, y: p.y, color: b.color });
+    trail.push({ x: p.x, y: p.y, color: b.color, hs: heightScale });
     if (trail.length > 16) trail.shift();
   }
 
   for (let i = 1; i < trail.length; i++) {
     ctx.strokeStyle = trail[i].color;
     ctx.globalAlpha = (i / trail.length) * 0.55;
-    ctx.lineWidth = (i / trail.length) * 5;
+    ctx.lineWidth = (i / trail.length) * 5 * (trail[i].hs || 1);
     ctx.beginPath();
     ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
     ctx.lineTo(trail[i].x, trail[i].y);
@@ -949,11 +962,12 @@ function drawBall(t) {
   }
   ctx.globalAlpha = 1;
 
+  const ballRadius = (waitingForInput ? 9 : 7) * p.scale * heightScale;
   ctx.fillStyle = waitingForInput ? '#facc15' : '#f8fafc';
   ctx.strokeStyle = b.color;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.5 * Math.min(1.4, heightScale);
   ctx.beginPath();
-  ctx.arc(p.x, p.y, (waitingForInput ? 9 : 7) * p.scale, 0, Math.PI * 2);
+  ctx.arc(p.x, p.y, ballRadius, 0, Math.PI * 2);
   ctx.fill(); ctx.stroke();
 }
 
