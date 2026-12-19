@@ -278,12 +278,15 @@ function choosePartnerSwing(incomingShotKey) {
   if (incomingShotKey === 'midTopspin') {
     return Math.random() < 0.10 ? 'backspin' : 'topspin';
   }
-  // 무회전 및 기타 구질은 랜덤 상향/하향 스윙
   return Math.random() < 0.5 ? 'topspin' : 'backspin';
 }
 
-// 파트너 응수 규칙 (파워·루프 상회전 80% 블록 포함)
+// 파트너 응수 규칙 (하회전·무회전은 상대방과 동일, 파워·루프 상회전 80% 블록 포함)
 function resolvePartnerShot(incomingShotKey) {
+  // 무회전 및 모든 하회전볼(1×, 네트×2, 네트×4)은 상대방과 동일하게 응수
+  if (incomingShotKey === 'noSpin' || SHOTS[incomingShotKey].type === 'backspin') {
+    return resolveOppShot(incomingShotKey);
+  }
   // 파워 상회전: 20% 상향 스윙(→ 파워 상회전), 80% 블록(→ 중간 상회전)
   if (incomingShotKey === 'powerTopspin') {
     if (Math.random() < 0.20) {
