@@ -243,7 +243,7 @@ function updateReplayBtn() {
   document.getElementById('btnReplay').disabled = !lastPartnerHit;
 }
 
-// 구질 반환 규칙 (나·파트너 공통)
+// 내 스윙 구질 반환 규칙
 function resolveReturnShot(incomingShotKey, swingType) {
   const incomingType = SHOTS[incomingShotKey].type;
 
@@ -273,37 +273,8 @@ function resolveReturnShot(incomingShotKey, swingType) {
   return incomingShotKey;
 }
 
-// 파트너 스윙 선택 규칙
-function choosePartnerSwing(incomingShotKey) {
-  // 중간 상회전은 10% 확률로만 하향(1x 하회전) 기술 사용
-  if (incomingShotKey === 'midTopspin') {
-    return Math.random() < 0.10 ? 'backspin' : 'topspin';
-  }
-  return Math.random() < 0.5 ? 'topspin' : 'backspin';
-}
-
-// 파트너 응수 규칙 (하회전·무회전은 상대방과 동일, 파워·루프 상회전 80% 블록 포함)
-function resolvePartnerShot(incomingShotKey) {
-  // 무회전 및 모든 하회전볼(1×, 네트×2, 네트×4)은 상대방과 동일하게 응수
-  if (incomingShotKey === 'noSpin' || SHOTS[incomingShotKey].type === 'backspin') {
-    return resolveOppShot(incomingShotKey);
-  }
-  // 파워 상회전: 20% 상향 스윙(→ 파워 상회전), 80% 블록(→ 중간 상회전)
-  if (incomingShotKey === 'powerTopspin') {
-    if (Math.random() < 0.20) {
-      return { shotKey: 'powerTopspin', isBlock: false };
-    }
-    return { shotKey: 'midTopspin', isBlock: true };
-  }
-  if (incomingShotKey === 'loopTopspin' && Math.random() < 0.80) {
-    return { shotKey: 'midTopspin', isBlock: true };
-  }
-  const swingType = choosePartnerSwing(incomingShotKey);
-  return { shotKey: resolveReturnShot(incomingShotKey, swingType), isBlock: false };
-}
-
-// 상대 응수 규칙 (Block 포함)
-function resolveOppShot(incomingShotKey) {
+// 파트너·상대방 공통 응수 규칙 (Block 포함)
+function resolveAiShot(incomingShotKey) {
   const r = Math.random();
 
   if (incomingShotKey === 'noSpin') {
@@ -316,7 +287,7 @@ function resolveOppShot(incomingShotKey) {
   if (incomingShotKey === 'backspin_2') {
     return { shotKey: r < 0.60 ? 'midTopspin' : 'longBackspin', isBlock: false }; // 하향 시 2x → 1x
   }
-  // 중간 상회전: 10% 하회전 커트, 35% 블록(→ 무회전), 나머지 상회전 응수
+  // 중간 상회전: 10% 하회전 커트, 35% 블록(→ 무회전), 30% 파워 상회전, 25% 중간 상회전
   if (incomingShotKey === 'midTopspin') {
     if (r < 0.10) return { shotKey: 'longBackspin', isBlock: false };
     if (r < 0.45) return { shotKey: 'noSpin', isBlock: true };
@@ -395,7 +366,7 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
       nextShotKey = fixedOpts.nextShotKey;
       nextIsBlock = !!fixedOpts.nextIsBlock;
     } else {
-      const oppNext = resolveOppShot(shotKey);
+      const oppNext = resolveAiShot(shotKey);
       nextShotKey = oppNext.shotKey;
       nextIsBlock = oppNext.isBlock;
     }
@@ -405,7 +376,7 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     if (hitter === 'partner') {
       partnerTargetZ = zEnd;
       // 파트너의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동 및 선행 스윙용)
-      const partnerNext = resolvePartnerShot(shotKey);
+      const partnerNext = resolveAiShot(shotKey);
       nextShotKey = partnerNext.shotKey;
       nextIsBlock = partnerNext.isBlock;
     }
@@ -558,7 +529,7 @@ function advanceRally() {
   if (s.direction === 'near_to_opp') {
     const oppNext = s.nextShotKey
       ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
-      : resolveOppShot(s.shotKey);
+      : resolveAiShot(s.shotKey);
     const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
     if (!hadPreSwing) {
       const swingType = oppNext.isBlock ? 'block' : SHOTS[oppNext.shotKey].swing;
@@ -587,7 +558,7 @@ function advanceRally() {
     }
     const partnerNext = s.nextShotKey
       ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
-      : resolvePartnerShot(s.shotKey);
+      : resolveAiShot(s.shotKey);
     partnerX = s.endX;
     partnerZ = s.zEnd;
     if (!hadPreSwing) {
