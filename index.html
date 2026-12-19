@@ -19,20 +19,33 @@
     display: block; cursor: pointer;
   }
   .action-area {
-    display: block;
+    display: flex; gap: 8px; align-items: stretch;
   }
   .swing-bar {
-    display: flex; flex-direction: column; gap: 8px;
+    flex: 1; display: flex; flex-direction: column; gap: 8px;
   }
   .swing-btn {
     width: 100%; padding: 14px 16px; font-size: 1.05rem; font-weight: 700;
     border-radius: 8px; border: 2px solid transparent; cursor: pointer;
     text-align: left; transition: transform 0.08s, box-shadow 0.15s;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
   }
   .swing-btn:active { transform: scale(0.98); }
   .swing-btn.topspin { background: #a80000; border-color: #ef4444; color: #fff; }
   .swing-btn.backspin { background: #004e8c; border-color: #38bdf8; color: #fff; }
   .swing-btn.pulse { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.8); }
+  .replay-btn {
+    flex: 0 0 88px;
+    background: #1e293b; border: 2px solid #475569; border-radius: 8px;
+    color: #e6edf3; font-size: 0.92rem; font-weight: 700;
+    cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px;
+    transition: transform 0.08s, background 0.15s, opacity 0.15s;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .replay-btn:active:not(:disabled) { transform: scale(0.97); background: #334155; }
+  .replay-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .replay-icon { font-size: 1.25rem; line-height: 1; }
   .status-box {
     background: #000000; border: 1px solid #26303d; border-radius: 8px;
     padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
@@ -68,6 +81,10 @@
       <button id="btnTopspin" class="swing-btn topspin">상향 스윙</button>
       <button id="btnBackspin" class="swing-btn backspin">하향 스윙</button>
     </div>
+    <button id="btnReplay" class="replay-btn" title="파트너 최근 타구부터 다시 보기" disabled>
+      <span class="replay-icon">↺</span>
+      <span>리플레이</span>
+    </button>
   </div>
 
   <div class="status-box">
@@ -79,6 +96,7 @@
     <div class="row">
       <button id="toggleBtn" class="util primary">일시정지</button>
       <select id="speedSelect">
+        <option value="0.2">0.2x 초슬로우</option>
         <option value="0.4">0.4x 슬로우</option>
         <option value="0.6">0.6x</option>
         <option value="0.8">0.8x</option>
@@ -215,6 +233,11 @@ let nextStarter = 'partner'; // 다시 시작 시 파트너 ↔ 상대방 교대
 let trail = [];
 let playedEvents = new Set();
 let pendingSwingAnim = null;
+let lastPartnerHit = null; // 파트너의 가장 최근 타구 스냅샷 (리플레이용)
+
+function updateReplayBtn() {
+  document.getElementById('btnReplay').disabled = !lastPartnerHit;
+}
 
 // 구질 반환 규칙 (나·파트너 공통)
 function resolveReturnShot(incomingShotKey, swingType) {
@@ -311,9 +334,11 @@ function setWaitingUI(isWaiting) {
   document.getElementById('btnBackspin').classList.toggle('pulse', isWaiting);
 }
 
-function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock = false) {
+function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock = false, fixedOpts = null) {
   const sh = SHOTS[shotKey];
-  const endX = (Math.random() - 0.5) * 0.68;
+  const endX = (fixedOpts && fixedOpts.endX !== undefined)
+    ? fixedOpts.endX
+    : (Math.random() - 0.5) * 0.68;
   const bounceZ = direction === 'near_to_opp' ? (1.0 - sh.bounceZ) : sh.bounceZ;
 
   let zStart, zEnd;
@@ -325,9 +350,14 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     oppTargetZ = getOppZForShot(shotKey);
     zEnd = oppTargetZ;
     // 상대방의 다음 응수 구질을 미리 결정 (바운스 후 빨간 점 이동용)
-    const oppNext = resolveOppShot(shotKey);
-    nextShotKey = oppNext.shotKey;
-    nextIsBlock = oppNext.isBlock;
+    if (fixedOpts && fixedOpts.nextShotKey) {
+      nextShotKey = fixedOpts.nextShotKey;
+      nextIsBlock = !!fixedOpts.nextIsBlock;
+    } else {
+      const oppNext = resolveOppShot(shotKey);
+      nextShotKey = oppNext.shotKey;
+      nextIsBlock = oppNext.isBlock;
+    }
   } else {
     zStart = startZ !== null ? startZ : oppZ;
     zEnd = getTargetZForShot(shotKey);
@@ -338,6 +368,28 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
       nextShotKey = partnerNext.shotKey;
       nextIsBlock = partnerNext.isBlock;
     }
+  }
+
+  // 파트너의 신규 타구 시 리플레이 스냅샷 저장
+  if (direction === 'near_to_opp' && hitter === 'partner' && !fixedOpts) {
+    lastPartnerHit = {
+      shotKey,
+      isBlock,
+      startX,
+      endX,
+      zStart,
+      oppX,
+      oppZ,
+      oppTargetZ,
+      partnerX,
+      partnerZ,
+      partnerTargetZ,
+      nextShotKey,
+      nextIsBlock,
+      swingAnim: pendingSwingAnim ? { ...pendingSwingAnim } : null,
+      oppReturnEndX: null
+    };
+    updateReplayBtn();
   }
 
   seg = {
@@ -357,6 +409,40 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
   updateBadges();
 }
 
+function replayLastPartnerHit() {
+  if (!lastPartnerHit) return;
+  if (!playing) {
+    playing = true;
+    document.getElementById('toggleBtn').textContent = '일시정지';
+  }
+  countdown = 0;
+
+  const snap = lastPartnerHit;
+  oppX = snap.oppX;
+  oppZ = snap.oppZ;
+  oppTargetZ = snap.oppTargetZ;
+  partnerX = snap.partnerX;
+  partnerZ = snap.partnerZ;
+  partnerTargetZ = snap.partnerTargetZ;
+  oppDotPos = 0;
+  partnerDotPos = 0;
+  pendingSwingAnim = snap.swingAnim ? { ...snap.swingAnim } : null;
+
+  startSegment(
+    'near_to_opp',
+    snap.shotKey,
+    'partner',
+    snap.startX,
+    snap.zStart,
+    snap.isBlock,
+    {
+      endX: snap.endX,
+      nextShotKey: snap.nextShotKey,
+      nextIsBlock: snap.nextIsBlock
+    }
+  );
+}
+
 function scheduleRestart() {
   if (!playing) {
     playing = true;
@@ -367,6 +453,8 @@ function scheduleRestart() {
   seg = null;
   trail = [];
   pendingSwingAnim = null;
+  lastPartnerHit = null;
+  updateReplayBtn();
   oppDotPos = 0;
   partnerDotPos = 0;
   partnerX = PARTNER_CLEAR_X;
@@ -436,7 +524,13 @@ function advanceRally() {
       timer: dur,
       dur
     };
-    startSegment('opp_to_near', oppNext.shotKey, nextTarget, s.endX, oppZ, oppNext.isBlock);
+    const fixedOppReturn = (s.hitter === 'partner' && lastPartnerHit && lastPartnerHit.oppReturnEndX !== null)
+      ? { endX: lastPartnerHit.oppReturnEndX }
+      : null;
+    startSegment('opp_to_near', oppNext.shotKey, nextTarget, s.endX, oppZ, oppNext.isBlock, fixedOppReturn);
+    if (s.hitter === 'partner' && lastPartnerHit && lastPartnerHit.oppReturnEndX === null) {
+      lastPartnerHit.oppReturnEndX = seg.endX;
+    }
   } else {
     if (s.hitter === 'me') {
       elapsed = s.tHitEnd;
@@ -899,11 +993,23 @@ function loop(now) {
 }
 
 canvas.addEventListener('click', () => scheduleRestart());
-document.getElementById('btnTopspin').addEventListener('click', () => executeMySwing('topspin'));
-document.getElementById('btnBackspin').addEventListener('click', () => executeMySwing('backspin'));
+
+// 상향·하향 스윙 버튼은 누르는 순간(pointerdown) 즉시 작동
+document.getElementById('btnTopspin').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  executeMySwing('topspin');
+});
+document.getElementById('btnBackspin').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  executeMySwing('backspin');
+});
+
+document.getElementById('btnReplay').addEventListener('click', () => replayLastPartnerHit());
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') executeMySwing('topspin');
   if (e.key === 'ArrowRight') executeMySwing('backspin');
+  if (e.key === 'r' || e.key === 'R') replayLastPartnerHit();
 });
 document.getElementById('toggleBtn').addEventListener('click', (e) => {
   playing = !playing;
