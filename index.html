@@ -3,6 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#111827">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>탁구 랠리 스텝·구질 시뮬레이터</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1045,6 +1051,12 @@ document.getElementById('blindCheck').addEventListener('change', () => updateBad
 
 startNewRally();
 requestAnimationFrame(loop);
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+}
 </script>
 </body>
 </html>
