@@ -274,16 +274,23 @@ function resolveReturnShot(incomingShotKey, swingType) {
 
 // 파트너 스윙 선택 규칙
 function choosePartnerSwing(incomingShotKey) {
-  // 중간·파워 상회전은 10% 확률로만 하향(1x 하회전) 기술 사용
-  if (incomingShotKey === 'midTopspin' || incomingShotKey === 'powerTopspin') {
+  // 중간 상회전은 10% 확률로만 하향(1x 하회전) 기술 사용
+  if (incomingShotKey === 'midTopspin') {
     return Math.random() < 0.10 ? 'backspin' : 'topspin';
   }
   // 무회전 및 기타 구질은 랜덤 상향/하향 스윙
   return Math.random() < 0.5 ? 'topspin' : 'backspin';
 }
 
-// 파트너 응수 규칙 (루프 상회전 80% 블록 포함)
+// 파트너 응수 규칙 (파워·루프 상회전 80% 블록 포함)
 function resolvePartnerShot(incomingShotKey) {
+  // 파워 상회전: 20% 상향 스윙(→ 파워 상회전), 80% 블록(→ 중간 상회전)
+  if (incomingShotKey === 'powerTopspin') {
+    if (Math.random() < 0.20) {
+      return { shotKey: 'powerTopspin', isBlock: false };
+    }
+    return { shotKey: 'midTopspin', isBlock: true };
+  }
   if (incomingShotKey === 'loopTopspin' && Math.random() < 0.80) {
     return { shotKey: 'midTopspin', isBlock: true };
   }
@@ -311,11 +318,10 @@ function resolveOppShot(incomingShotKey) {
     if (r < 0.45) return { shotKey: 'noSpin', isBlock: true };
     return { shotKey: r < 0.75 ? 'powerTopspin' : 'midTopspin', isBlock: false };
   }
-  // 파워 상회전: 10% 하회전 커트, 50% 블록(→ 중간 상회전), 40% 맞상회전(→ 중간 상회전)
+  // 파워 상회전: 20% 상향 스윙(→ 파워 상회전), 80% 블록(→ 중간 상회전)
   if (incomingShotKey === 'powerTopspin') {
-    if (r < 0.10) return { shotKey: 'longBackspin', isBlock: false };
-    if (r < 0.60) return { shotKey: 'midTopspin', isBlock: true };
-    return { shotKey: 'midTopspin', isBlock: false };
+    if (r < 0.20) return { shotKey: 'powerTopspin', isBlock: false };
+    return { shotKey: 'midTopspin', isBlock: true };
   }
   // 루프 상회전: 80% 블록(→ 중간 상회전), 나머지 20%는 일반 맞상회전/4배 하회전
   if (incomingShotKey === 'loopTopspin') {
