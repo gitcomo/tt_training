@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tt-sim-cache-v2';
+const CACHE_NAME = 'tt-sim-cache-v3';
 
 // 앱 설치 시점에 미리 캐싱할 정적 파일 목록
 const ASSETS = [
@@ -17,7 +17,8 @@ const ASSETS = [
   './js/core/engine.js',
   './js/scenarios/index.js',
   './js/scenarios/doublesStep.js',
-  './js/scenarios/singlesCutDrive.js'
+  './js/scenarios/singlesCutDrive.js',
+  './js/scenarios/fhBhFootwork.js'
 ];
 
 // 1. 설치: 필수 모듈 프리캐시 및 즉시 활성화 대기
