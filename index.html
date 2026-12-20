@@ -126,15 +126,15 @@ const NET_H = 0.11;
 // 실제 테이블 규격(m) 및 상체 높이 기준(m)
 const TABLE_W_M = 1.525;
 const TABLE_L_M = 2.74;
-const TABLE_H_M = 0.76;    // 테이블 높이 76cm
-const NET_H_M   = 0.1525;  // 네트 높이 15.25cm
-const UPPER_BODY_H_M = 0.80; // 숙인 자세 기준 상체 높이 80cm (가상선 y=0 위)
+const TABLE_H_M = 0.76;           // 테이블 높이 76cm
+const NET_H_M   = 0.1525;         // 네트 높이 15.25cm
+const UPPER_BODY_H_M = TABLE_H_M; // 머리 끝까지 테이블 높이(76cm) 기준
 
-// 3D 시점 카메라 (왼손잡이 현장 시점: 우측 후방에서 좌측 전방 내려다봄)
+// 3D 시점 카메라 (테이블 확대, 상대 75·100cm 시 머리 상단 클리핑 허용)
 const CAM = (() => {
-  const pos = [0.56, 1.08, 4.95];
-  const target = [-0.08, -0.22, 1.72];
-  const fovDeg = 42;
+  const pos = [0.55, 1.08, 4.78];
+  const target = [-0.08, -0.29, 1.72];
+  const fovDeg = 40;
 
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [
@@ -175,10 +175,10 @@ function project(x, z, y = 0) {
 // 타구 임팩트보다 미리 스윙 애니메이션을 시작하는 선행 시간(초)
 const SWING_LEAD = 0.16;
 
-// 가상의 거리선 깊이(z) 기준 (간격 0.08 유지, 45cm 선을 뒤로 이동)
-const Z_45  = 1.13;
-const Z_75  = 1.21;
-const Z_100 = 1.29;
+// 가상의 거리선 깊이(z) 기준 (간격 0.08 유지, 100cm 선이 화면 하단에 닿도록 이동)
+const Z_45  = 1.14;
+const Z_75  = 1.22;
+const Z_100 = 1.30;
 
 // 파트너 타구 후 왼쪽으로 빠지는 대기 위치
 const PARTNER_CLEAR_X = -0.49;
@@ -686,7 +686,7 @@ function updateBadges() {
 }
 
 function drawRoomBackground() {
-  const horizonY = 142;
+  const horizonY = 116; // 확대된 테이블 먼 모서리 높이에 맞춤
   const wallGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
   wallGrad.addColorStop(0, '#182230');
   wallGrad.addColorStop(1, '#1e293b');
@@ -855,9 +855,18 @@ function drawGuideLines() {
     ctx.lineTo(pR.x, pR.y);
     ctx.stroke();
 
+    // 점선이 화면 왼쪽 밖으로 나갈 경우 안쪽(x=12) 선 위에 라벨 배치
     const angle = Math.atan2(pR.y - pL.y, pR.x - pL.x);
+    let lx = pL.x + 12;
+    let ly = pL.y - 5;
+    if (pL.x < 10) {
+      const t = (12 - pL.x) / (pR.x - pL.x);
+      lx = 12;
+      ly = pL.y + (pR.y - pL.y) * t - 5;
+    }
+
     ctx.save();
-    ctx.translate(pL.x + 12, pL.y - 4);
+    ctx.translate(lx, ly);
     ctx.rotate(angle);
     ctx.fillStyle = l.textColor;
     ctx.fillText(l.label, 0, 0);
@@ -911,27 +920,29 @@ function drawSwingArc(sc, swingType, color, k) {
   ctx.fill();
 }
 
-// 실제 80cm 상체(하체 제외, 가상선 y = 0 위 기준)를 3D 좌표로 투영하여 렌더링
+// 머리까지 테이블 높이(76cm) 기준, 타원형 상체 렌더링 (하체 생략)
 function drawUpperBody(x, z, opts) {
   const mToY = (m) => (m / NET_H_M) * NET_H;
-  const halfShoulderX = 0.23 / TABLE_W_M; // 어깨 너비 46cm
+  const halfBodyX = 0.19 / TABLE_W_M; // 몸통 가로 폭 38cm
 
   const pBase     = project(x, z, 0);
-  const pBaseL    = project(x - halfShoulderX, z, 0);
-  const pBaseR    = project(x + halfShoulderX, z, 0);
-  const pShL      = project(x - halfShoulderX, z, mToY(0.52)); // 어깨 높이 52cm
-  const pShR      = project(x + halfShoulderX, z, mToY(0.52));
-  const pHeadC    = project(x, z, mToY(0.69));                 // 머리 중심 69cm
-  const pHeadTop  = project(x, z, mToY(UPPER_BODY_H_M));       // 정수리 80cm
+  const pBaseL    = project(x - halfBodyX, z, 0);
+  const pBaseR    = project(x + halfBodyX, z, 0);
+  const pTorsoTop = project(x, z, mToY(0.52));           // 어깨 상단 52cm
+  const pHeadC    = project(x, z, mToY(0.65));           // 머리 중심 65cm
+  const pHeadTop  = project(x, z, mToY(UPPER_BODY_H_M)); // 정수리 76cm
 
-  const bodyH = Math.max(24, pBase.y - pHeadTop.y);
-  const sc = bodyH / 100; // 기존 drawSwingArc 기준 스케일 정규화
-  const headR = Math.max(5, Math.abs(pHeadC.y - pHeadTop.y));
+  const bodyH   = Math.max(22, pBase.y - pHeadTop.y);
+  const sc      = bodyH / 100;
+  const torsoRx = Math.max(8, Math.hypot(pBaseR.x - pBaseL.x, pBaseR.y - pBaseL.y) / 2);
+  const torsoRy = Math.max(12, (pBase.y - pTorsoTop.y) / 2);
+  const torsoCy = pBase.y - torsoRy;
+  const headR   = Math.max(5, Math.abs(pHeadC.y - pHeadTop.y));
 
   ctx.save();
   ctx.globalAlpha = opts.alpha;
 
-  // 가상선 위 기준선 (정확한 거리선 위치 표시)
+  // 가상선 위 기준선 (파트너 거리선 위치 표시)
   if (opts.showBaseLine) {
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
     ctx.lineWidth = 2.2;
@@ -941,23 +952,19 @@ function drawUpperBody(x, z, opts) {
     ctx.stroke();
   }
 
-  // 상체(허리~어깨)
+  // 타원형 몸통
   ctx.fillStyle = opts.torsoFill;
   ctx.strokeStyle = opts.strokeColor;
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.moveTo(pBaseL.x, pBaseL.y);
-  ctx.lineTo(pShL.x, pShL.y);
-  ctx.lineTo(pShR.x, pShR.y);
-  ctx.lineTo(pBaseR.x, pBaseR.y);
-  ctx.closePath();
+  ctx.ellipse(pBase.x, torsoCy, torsoRx, torsoRy, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   // 머리
   ctx.fillStyle = opts.headFill;
   ctx.beginPath();
-  ctx.arc(pHeadC.x, pHeadC.y, headR, 0, Math.PI * 2);
+  ctx.arc(pBase.x, pHeadC.y, headR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -1231,7 +1238,7 @@ function loop(now) {
   ctx.rotate(Math.PI / 2);
 
   drawRoomBackground();
-  drawOpponent();      // 테이블 뒤쪽 실제 80cm 상체
+  drawOpponent();      // 테이블 뒤쪽 76cm 타원형 상체
   drawTable();         // 파란 상판·회색 프레임·빨간 하부
   drawGuideLines();    // 76cm 높이 45/75/100cm 가상 점선
 
