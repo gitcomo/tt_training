@@ -471,10 +471,7 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     }
   }
 
-  // 정점 반구 및 20cm 전진 여부 판단:
-  // 1) 백스핀볼을 파트너/상대방이 하향 스윙으로 받을 때 → 바운스 시 20cm 전진 + 정점 반구
-  // 2) 내가 백스핀볼을 받을 때 → 45cm 고정 대신 정점에서 반응 대기
-  // (상향 스윙 응수는 기존 45cm 라인·하강 타점 그대로 유지)
+  // 정점 반구 및 20cm 전진 여부 판단
   const isIncomingBackspin = sh.type === 'backspin';
   const isAiBackspinReturn = !!(nextShotKey && !nextIsBlock && SHOTS[nextShotKey].swing === 'backspin');
   const isMyBackspinReceive = direction === 'opp_to_near' && hitter === 'me' && isIncomingBackspin;
@@ -488,28 +485,23 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
   const zFullEndM = visZToPhysZ(zFullEnd);
   const zBounceM  = bounceZ * TABLE_L_M;
 
-  // 타격점→기본 도달점 실제 직선 경로 위의 바운스 X좌표(m)
   const totalDzM = zFullEndM - zStartM;
   const bounceFrac = Math.abs(totalDzM) > 1e-4
     ? Math.min(0.95, Math.max(0.05, (zBounceM - zStartM) / totalDzM))
     : 0.72;
   const xBounceM = xStartM + (xFullEndM - xStartM) * bounceFrac;
 
-  // 정점 타격(isApexHit)이면 바운스~기본도달점(45cm)의 정중앙(최고점)에서 타격/대기
   const xEndM = isApexHit ? (xBounceM + (xFullEndM - xBounceM) * 0.5) : xFullEndM;
   const zEndM = isApexHit ? (zBounceM + (zFullEndM - zBounceM) * 0.5) : zFullEndM;
   const endX  = xEndM / TABLE_W_M;
   const zEnd  = physZToVisZ(zEndM);
 
-  // 실제 물리 수평 이동 거리(m)
   const dPreM  = Math.hypot(xBounceM - xStartM, zBounceM - zStartM);
   const dPostM = Math.hypot(xEndM - xBounceM,   zEndM - zBounceM);
 
-  // 기준 직선 바운스 거리(45cm 위치에서 구질 기본 바운스 위치까지의 직선 거리)
   const dRefM = 0.45 + sh.bounceZ * TABLE_L_M;
   const distRatio = Math.min(1.32, Math.max(0.78, dPreM / dRefM));
 
-  // 바운스 거리가 길수록(크로스·깊은 바운스·후방 타격) 더 강한 파워로 타격 → 더 빨리 도달
   const vPre  = sh.baseV * Math.pow(distRatio, sh.powerExp);
   const vPost = vPre * sh.postRatio;
 
@@ -707,7 +699,6 @@ function advanceRally() {
     const fixedOppReturn = (s.hitter === 'partner' && replaySnap && replaySnap.step3)
       ? replaySnap.step3
       : null;
-    // 정점 반구 시 공은 정점 위치(s.zEnd)와 높이(s.endY)에서 출발
     const ballStartZ = s.isApexHit ? s.zEnd : oppZ;
     startSegment('opp_to_near', oppNext.shotKey, nextTarget, s.endX, ballStartZ, oppNext.isBlock, fixedOppReturn, s.endY);
   } else {
@@ -721,7 +712,6 @@ function advanceRally() {
       ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
       : resolveAiShot(s.shotKey);
     partnerX = s.endX;
-    // 하향 스윙 정점 반구 시 파트너 몸은 테이블 뒤 20cm 위치(Z_20) 유지
     partnerZ = s.isBodyStepIn ? Z_20 : s.zFullEnd;
     if (!hadPreSwing) {
       const swingType = partnerNext.isBlock ? 'block' : SHOTS[partnerNext.shotKey].swing;
@@ -737,7 +727,6 @@ function advanceRally() {
     const fixedPartnerHit = (replaySnap && replaySnap.step2)
       ? replaySnap.step2
       : null;
-    // 공은 정점(s.zEnd)과 정점 높이(s.endY)에서 반구
     startSegment('near_to_opp', partnerNext.shotKey, 'partner', s.endX, s.zEnd, partnerNext.isBlock, fixedPartnerHit, s.endY);
   }
 }
@@ -1051,23 +1040,24 @@ function drawSwingArc(sc, swingType, color, k) {
   ctx.fill();
 }
 
+// 목쪽(윗변)이 짧고 하체쪽(밑변)이 긴 사다리꼴 상체 렌더링
 function drawUpperBody(x, z, opts) {
   const mToY = (m) => (m / NET_H_M) * NET_H;
-  const halfBodyX = (0.19 * BODY_SCALE) / TABLE_W_M;
+  const halfBaseX = (0.21 * BODY_SCALE) / TABLE_W_M; // 하체쪽(밑변) 폭
+  const halfNeckX = (0.11 * BODY_SCALE) / TABLE_W_M; // 목쪽(윗변) 폭
+  const torsoTopY = mToY(0.54 * BODY_SCALE);
 
-  const pBase     = project(x, z, 0);
-  const pBaseL    = project(x - halfBodyX, z, 0);
-  const pBaseR    = project(x + halfBodyX, z, 0);
-  const pTorsoTop = project(x, z, mToY(0.52 * BODY_SCALE));
-  const pHeadC    = project(x, z, mToY(0.65 * BODY_SCALE));
-  const pHeadTop  = project(x, z, mToY(UPPER_BODY_H_M));
+  const pBase    = project(x, z, 0);
+  const pBaseL   = project(x - halfBaseX, z, 0);
+  const pBaseR   = project(x + halfBaseX, z, 0);
+  const pNeckL   = project(x - halfNeckX, z, torsoTopY);
+  const pNeckR   = project(x + halfNeckX, z, torsoTopY);
+  const pHeadC   = project(x, z, mToY(0.65 * BODY_SCALE));
+  const pHeadTop = project(x, z, mToY(UPPER_BODY_H_M));
 
-  const bodyH   = Math.max(18, pBase.y - pHeadTop.y);
-  const sc      = bodyH / 92;
-  const torsoRx = Math.max(6, Math.hypot(pBaseR.x - pBaseL.x, pBaseR.y - pBaseL.y) / 2);
-  const torsoRy = Math.max(9, (pBase.y - pTorsoTop.y) / 2);
-  const torsoCy = pBase.y - torsoRy;
-  const headR   = Math.max(4, Math.abs(pHeadC.y - pHeadTop.y));
+  const bodyH = Math.max(18, pBase.y - pHeadTop.y);
+  const sc    = bodyH / 92;
+  const headR = Math.max(4, Math.abs(pHeadC.y - pHeadTop.y));
 
   ctx.save();
   ctx.globalAlpha = opts.alpha;
@@ -1081,20 +1071,28 @@ function drawUpperBody(x, z, opts) {
     ctx.stroke();
   }
 
+  // 사다리꼴 몸통 (윗변 좁고 밑변 넓음)
   ctx.fillStyle = opts.torsoFill;
   ctx.strokeStyle = opts.strokeColor;
   ctx.lineWidth = 1.6;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.ellipse(pBase.x, torsoCy, torsoRx, torsoRy, 0, 0, Math.PI * 2);
+  ctx.moveTo(pBaseL.x, pBaseL.y);
+  ctx.lineTo(pNeckL.x, pNeckL.y);
+  ctx.lineTo(pNeckR.x, pNeckR.y);
+  ctx.lineTo(pBaseR.x, pBaseR.y);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
+  // 머리
   ctx.fillStyle = opts.headFill;
   ctx.beginPath();
-  ctx.arc(pBase.x, pHeadC.y, headR, 0, Math.PI * 2);
+  ctx.arc(pHeadC.x, pHeadC.y, headR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
+  // 스윙 애니메이션 또는 빨간 라켓 준비점
   ctx.translate(pBase.x, pBase.y);
   const isSwinging = pendingSwingAnim && pendingSwingAnim.who === opts.who && pendingSwingAnim.timer > 0;
   if (isSwinging) {
@@ -1116,7 +1114,6 @@ function drawUpperBody(x, z, opts) {
 function drawOpponent() {
   if (seg && playing) {
     const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
-    // 백스핀볼을 하향 스윙으로 받을 때: 라켓을 올리는 시점(바운스 이후)에 20cm 위치로 전진
     const stepInActive = seg.direction === 'near_to_opp' && seg.isBodyStepIn && elapsed >= seg.tBounce;
     const desiredZ = stepInActive ? OPP_Z_20 : oppTargetZ;
     const zLerp = stepInActive ? 0.38 : 0.25;
@@ -1154,13 +1151,11 @@ function drawPartner() {
   if (seg && playing) {
     if (seg.direction === 'opp_to_near' && seg.hitter === 'partner') {
       if (elapsed < seg.tBounce) {
-        // 바운스 시점까지 45/75/100cm 기본 대기선(zFullEnd)에 맞춰 진입
         const u = Math.min(1, Math.max(0, elapsed / seg.tBounce));
         const ease = 1 - Math.pow(1 - u, 2);
         partnerX = seg.partnerStartX + (seg.endX - seg.partnerStartX) * ease;
         partnerZ = seg.partnerStartZ + (seg.zFullEnd - seg.partnerStartZ) * ease;
       } else if (seg.isBodyStepIn) {
-        // 백스핀볼을 하향 스윙으로 받을 때: 라켓을 올리는 시점(바운스 이후)에 20cm(Z_20)로 몸을 붙임
         const uPost = Math.min(1, Math.max(0, (elapsed - seg.tBounce) / seg.tPost));
         const easePost = 1 - Math.pow(1 - uPost, 2);
         partnerX = seg.endX;
@@ -1170,7 +1165,6 @@ function drawPartner() {
         partnerZ = seg.zFullEnd;
       }
     } else if (seg.direction === 'near_to_opp' && seg.hitter === 'partner') {
-      // 파트너 타구 직후: 타구 시 몸 위치(partnerStartZ)에서 팔로스루(0.15초) 뒤 왼쪽 대기 위치로 빠짐
       if (elapsed > 0.15) {
         const u = Math.min(1, (elapsed - 0.15) / 0.35);
         const ease = 1 - Math.pow(1 - u, 2);
@@ -1234,7 +1228,6 @@ function drawCountdown() {
   ctx.restore();
 }
 
-// 물리 좌표(m)에서 공의 위치를 보간한 뒤 시각 좌표(xVis, zVis)로 변환
 function getBallState(t) {
   const s = seg;
   const sh = s.sh;
@@ -1252,7 +1245,6 @@ function getBallState(t) {
   const u = waitingForInput ? 1 : Math.min(1, (t - s.tBounce) / s.tPost);
   const xM = s.xBounceM + (s.xEndM - s.xBounceM) * u;
   const zM = s.zBounceM + (s.zEndM - s.zBounceM) * u;
-  // 정점 반구(isApexHit) 또는 루프 상승타점(risingHit)은 u=1에서 최고점(postH)에 도달
   const y = (s.isApexHit || sh.risingHit)
     ? Math.sin(u * Math.PI * 0.5) * sh.postH
     : Math.sin(u * Math.PI) * sh.postH;
