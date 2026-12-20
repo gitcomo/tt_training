@@ -152,6 +152,20 @@ export const myScenario = {
   hasPartner: false,
   showOppGuides: true,
 
+  // (선택) 시나리오별 UI 커스터마이징 — 생략 시 기본 라벨 복원, 옵션은 현재 설정 유지
+  ui: {
+    swingLabels: {
+      topspin: '상향 스윙',   // (선택) 상향 버튼 텍스트
+      backspin: '하향 스윙'   // (선택) 하향 버튼 텍스트
+    },
+    defaultOptions: {
+      speed: 1.0,             // (선택) 0.2 | 0.4 | 0.6 | 0.8 | 1.0
+      blind: true,            // (선택) 상대 구질 숨김 체크박스
+      guide: true,            // (선택) 거리선 체크박스
+      sound: true             // (선택) 타구음 체크박스
+    }
+  },
+
   initScenarioData() {},                     // engine.state.scenarioData 초기값 반환
   resolveReturnShot(incomingShotKey, swingType) {}, // 내 스윙('topspin'|'backspin') → 반환 shotKey
   resolveAiShot(incomingShotKey) {},         // AI 응수 → { shotKey, isBlock }

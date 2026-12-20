@@ -1,11 +1,21 @@
 import { CONFIG } from '../core/config.js';
 import { SHOTS, ShotUtils } from '../core/shots.js';
 
+
 export const singlesCutDrive = {
   id: 'singlesCutDrive',
   name: '단식 커트→드라이브 전환',
   hasPartner: false,
   showOppGuides: true,
+  ui: {
+    swingLabels: {
+      topspin: '루프 / 드라이브 마무리',
+      backspin: '커트 유지'
+    },
+    defaultOptions: {
+      blind: false // 구질·전술 단계를 보면서 연습하도록 기본 해제
+    }
+  },
 
   initScenarioData() {
     return {

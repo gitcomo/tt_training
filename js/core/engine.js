@@ -38,11 +38,11 @@ export class SimulationEngine {
     this.scenario = next;
     this.state = this._createInitialState();
     this.state.scenarioData = this.scenario.initScenarioData();
+    this.ui.applyScenarioConfig(this.scenario); // 추가: 시나리오별 버튼 라벨·기본 옵션 반영
     this.ui.syncPlayButton(false, true);
     this.ui.syncWaiting(false);
     this.ui.syncReplayButton(false);
     this.ui.updateBadges(this);
-    // startNewRally() 호출 제거 -> 화면 클릭 전까지 정지 유지
   }
 
   setWaitingForInput(isWaiting) {

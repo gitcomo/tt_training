@@ -1,5 +1,10 @@
 import { SCENARIOS } from './scenarios/index.js';
 
+const DEFAULT_SWING_LABELS = {
+  topspin: '상향 스윙',
+  backspin: '하향 스윙'
+};
+
 export const UI = {
   el: {
     canvas:         document.getElementById('court'),
@@ -27,6 +32,26 @@ export const UI = {
     }
   },
 
+  applyScenarioConfig(scenario) {
+    const uiCfg = scenario?.ui || {};
+    const labels = uiCfg.swingLabels || {};
+    const defaults = uiCfg.defaultOptions || {};
+
+    // 1. 스윙 버튼 라벨 (미지정 시 기본 라벨로 복원)
+    this.el.btnTopspin.textContent = labels.topspin ?? DEFAULT_SWING_LABELS.topspin;
+    this.el.btnBackspin.textContent = labels.backspin ?? DEFAULT_SWING_LABELS.backspin;
+
+    // 2. 기본 옵션 (명시된 항목만 덮어써서 사용자 설정 보존)
+    if (defaults.speed !== undefined) {
+      const speedVal = Number(defaults.speed).toFixed(1);
+      const hasOption = Array.from(this.el.speedSelect.options).some((o) => o.value === speedVal);
+      if (hasOption) this.el.speedSelect.value = speedVal;
+    }
+    if (defaults.blind !== undefined) this.el.blindCheck.checked = Boolean(defaults.blind);
+    if (defaults.guide !== undefined) this.el.guideCheck.checked = Boolean(defaults.guide);
+    if (defaults.sound !== undefined) this.el.soundCheck.checked = Boolean(defaults.sound);
+  },
+
   getOptions() {
     return {
       speed: parseFloat(this.el.speedSelect.value),
@@ -45,7 +70,6 @@ export const UI = {
     this.el.btnReplay.disabled = !enabled;
   },
 
-
   syncPlayButton(isPlaying, isIdle = false) {
     if (isIdle) {
       this.el.toggleBtn.textContent = '시작';
@@ -53,7 +77,6 @@ export const UI = {
     }
     this.el.toggleBtn.textContent = isPlaying ? '일시정지' : '재생';
   },
-
 
   updateBadges(engine) {
     if (!engine.scenario) return;
