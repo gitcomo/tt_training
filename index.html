@@ -400,24 +400,25 @@ function setWaitingUI(isWaiting) {
 
 function triggerPreSwing(s) {
   if (!s.nextShotKey) return;
+  const useBlockAnim = s.nextIsBlock || (s.sh.type === 'backspin' && s.nextShotKey === 'noSpin');
 
   if (s.direction === 'near_to_opp') {
     playedEvents.add('preSwing');
-    const dur = s.nextIsBlock ? 0.28 : 0.38;
+    const dur = useBlockAnim ? 0.28 : 0.38;
     pendingSwingAnim = {
       who: 'opp',
-      type: s.nextIsBlock ? 'block' : SHOTS[s.nextShotKey].swing,
-      color: getSwingColor(s.nextShotKey, s.nextIsBlock),
+      type: useBlockAnim ? 'block' : SHOTS[s.nextShotKey].swing,
+      color: getSwingColor(s.nextShotKey, useBlockAnim),
       timer: dur,
       dur
     };
   } else if (s.direction === 'opp_to_near' && s.hitter === 'partner') {
     playedEvents.add('preSwing');
-    const dur = s.nextIsBlock ? 0.28 : 0.34;
+    const dur = useBlockAnim ? 0.28 : 0.34;
     pendingSwingAnim = {
       who: 'partner',
-      type: s.nextIsBlock ? 'block' : SHOTS[s.nextShotKey].swing,
-      color: getSwingColor(s.nextShotKey, s.nextIsBlock),
+      type: useBlockAnim ? 'block' : SHOTS[s.nextShotKey].swing,
+      color: getSwingColor(s.nextShotKey, useBlockAnim),
       timer: dur,
       dur
     };
@@ -686,12 +687,13 @@ function advanceRally() {
       : resolveAiShot(s.shotKey);
     const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
     if (!hadPreSwing) {
-      const swingType = oppNext.isBlock ? 'block' : SHOTS[oppNext.shotKey].swing;
-      const dur = oppNext.isBlock ? 0.28 : 0.38;
+      const useBlockAnim = oppNext.isBlock || (s.sh.type === 'backspin' && oppNext.shotKey === 'noSpin');
+      const swingType = useBlockAnim ? 'block' : SHOTS[oppNext.shotKey].swing;
+      const dur = useBlockAnim ? 0.28 : 0.38;
       pendingSwingAnim = {
         who: 'opp',
         type: swingType,
-        color: getSwingColor(oppNext.shotKey, oppNext.isBlock),
+        color: getSwingColor(oppNext.shotKey, useBlockAnim),
         timer: dur,
         dur
       };
@@ -714,12 +716,13 @@ function advanceRally() {
     partnerX = s.endX;
     partnerZ = s.isBodyStepIn ? Z_20 : s.zFullEnd;
     if (!hadPreSwing) {
-      const swingType = partnerNext.isBlock ? 'block' : SHOTS[partnerNext.shotKey].swing;
-      const dur = partnerNext.isBlock ? 0.28 : 0.34;
+      const useBlockAnim = partnerNext.isBlock || (s.sh.type === 'backspin' && partnerNext.shotKey === 'noSpin');
+      const swingType = useBlockAnim ? 'block' : SHOTS[partnerNext.shotKey].swing;
+      const dur = useBlockAnim ? 0.28 : 0.34;
       pendingSwingAnim = {
         who: 'partner',
         type: swingType,
-        color: getSwingColor(partnerNext.shotKey, partnerNext.isBlock),
+        color: getSwingColor(partnerNext.shotKey, useBlockAnim),
         timer: dur,
         dur
       };
@@ -1108,6 +1111,7 @@ function drawUpperBody(x, z, opts) {
 
   // 스윙 애니메이션 또는 빨간 라켓 준비점
   ctx.translate(pBase.x, pBase.y);
+  if (opts.who === 'opp') ctx.scale(-1, 1); // 상대는 마주 보고 있으므로 오른손이 화면 왼쪽(-x)
   const isSwinging = pendingSwingAnim && pendingSwingAnim.who === opts.who && pendingSwingAnim.timer > 0;
   if (isSwinging) {
     opts.onSwingReset();
