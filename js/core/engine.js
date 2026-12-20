@@ -16,7 +16,8 @@ export class SimulationEngine {
 
   _createInitialState() {
     return {
-      playing: true,
+      idle: true,          // 추가: 초기 정지(대기) 상태
+      playing: false,      // 변경: 시작 전에는 false
       waitingForInput: false,
       countdown: 0,
       lastCountdownInt: 0,
@@ -37,10 +38,11 @@ export class SimulationEngine {
     this.scenario = next;
     this.state = this._createInitialState();
     this.state.scenarioData = this.scenario.initScenarioData();
-    this.ui.syncPlayButton(true);
+    this.ui.syncPlayButton(false, true);
     this.ui.syncWaiting(false);
     this.ui.syncReplayButton(false);
-    this.scenario.startNewRally(this);
+    this.ui.updateBadges(this);
+    // startNewRally() 호출 제거 -> 화면 클릭 전까지 정지 유지
   }
 
   setWaitingForInput(isWaiting) {
@@ -201,9 +203,10 @@ export class SimulationEngine {
 
   replay() {
     if (!this.scenario.canReplay(this)) return;
+    this.state.idle = false;
     if (!this.state.playing) {
       this.state.playing = true;
-      this.ui.syncPlayButton(true);
+      this.ui.syncPlayButton(true, false);
     }
     this.state.countdown = 0;
     this.scenario.replay(this);
@@ -211,10 +214,9 @@ export class SimulationEngine {
 
   scheduleRestart() {
     const opts = this.ui.getOptions();
-    if (!this.state.playing) {
-      this.state.playing = true;
-      this.ui.syncPlayButton(true);
-    }
+    this.state.idle = false;
+    this.state.playing = true;
+    this.ui.syncPlayButton(true, false);
     this.state.countdown = 3.0;
     this.state.lastCountdownInt = 3;
     this.state.seg = null;
@@ -235,8 +237,12 @@ export class SimulationEngine {
   }
 
   togglePlay() {
+    if (this.state.idle) {
+      this.scheduleRestart();
+      return;
+    }
     this.state.playing = !this.state.playing;
-    this.ui.syncPlayButton(this.state.playing);
+    this.ui.syncPlayButton(this.state.playing, false);
   }
 
   tick(now) {

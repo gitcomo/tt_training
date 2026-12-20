@@ -400,6 +400,29 @@ export const Renderer = {
     ctx.stroke();
   },
 
+  drawStartOverlay(ctx, scenarioName) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 18, 24, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(CONFIG.W / 2 - 150, CONFIG.H / 2 - 54, 300, 108, 16);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText(scenarioName, CONFIG.W / 2, CONFIG.H / 2 - 14);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText('화면을 눌러 시작', CONFIG.W / 2, CONFIG.H / 2 + 22);
+    ctx.restore();
+  },
+
   drawCountdown(ctx, countdown, subtitle) {
     const sec = Math.ceil(countdown);
     ctx.save();
@@ -478,7 +501,9 @@ export const Renderer = {
       drawPartner();
     }
 
-    if (state.countdown > 0) {
+    if (state.idle) {
+      this.drawStartOverlay(ctx, scenario.name);
+    } else if (state.countdown > 0) {
       this.drawCountdown(ctx, state.countdown, scenario.getCountdownSubtitle(engine));
     }
 

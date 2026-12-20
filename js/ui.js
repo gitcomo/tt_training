@@ -45,12 +45,25 @@ export const UI = {
     this.el.btnReplay.disabled = !enabled;
   },
 
-  syncPlayButton(isPlaying) {
+
+  syncPlayButton(isPlaying, isIdle = false) {
+    if (isIdle) {
+      this.el.toggleBtn.textContent = '시작';
+      return;
+    }
     this.el.toggleBtn.textContent = isPlaying ? '일시정지' : '재생';
   },
 
+
   updateBadges(engine) {
     if (!engine.scenario) return;
+    if (engine.state.idle) {
+      this.el.turnBadge.textContent = '대기 중 (화면을 눌러 시작)';
+      this.el.turnBadge.className = 'badge wait';
+      this.el.shotBadge.textContent = engine.scenario.name;
+      this.el.shotBadge.className = 'badge';
+      return;
+    }
     const status = engine.scenario.getBadgeStatus(engine, this.el.blindCheck.checked);
     if (!status) return;
     this.el.turnBadge.textContent = status.turnText;
