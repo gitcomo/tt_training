@@ -996,8 +996,10 @@ function drawGuideLines() {
 }
 
 function drawSwingArc(sc, swingType, color, k) {
+  const t = Math.min(1, Math.max(0, k));
+
   if (swingType === 'block') {
-    const push = Math.sin(Math.min(1, Math.max(0, k)) * Math.PI) * 14 * sc;
+    const push = Math.sin(t * Math.PI) * 14 * sc;
     ctx.strokeStyle = color;
     ctx.lineWidth = 4 * sc;
     ctx.lineCap = 'round';
@@ -1013,30 +1015,42 @@ function drawSwingArc(sc, swingType, color, k) {
     return;
   }
 
-  const isTopspin = swingType === 'topspin';
+  // 하향 스윙: 준비 자세(32, -38)에서 직선으로 아래로 내려치는 애니메이션
+  if (swingType === 'backspin') {
+    const sx = 32 * sc;
+    const sy0 = -38 * sc;
+    const sy1 = (-38 + 42 * t) * sc;
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4.5 * sc;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy0);
+    ctx.lineTo(sx, sy1);
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy1, 10 * sc, 12 * sc, 0.75, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  // 상향 스윙: 아래에서 위로 끌어올리는 곡선 궤적
   ctx.strokeStyle = color;
   ctx.lineWidth = 4.5 * sc;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  if (isTopspin) {
-    const a0 = Math.PI * 0.35;
-    const a1 = a0 - Math.PI * 0.85 * k;
-    ctx.arc(10 * sc, -42 * sc, 44 * sc, a0, a1, true);
-  } else {
-    const a0 = -Math.PI * 0.35;
-    const a1 = a0 + Math.PI * 0.65 * k;
-    ctx.arc(12 * sc, -46 * sc, 40 * sc, a0, a1, false);
-  }
+  const a0 = Math.PI * 0.35;
+  const a1 = a0 - Math.PI * 0.85 * t;
+  ctx.arc(10 * sc, -42 * sc, 44 * sc, a0, a1, true);
   ctx.stroke();
 
-  const ang = isTopspin
-    ? Math.PI * 0.35 - Math.PI * 0.85 * k
-    : -Math.PI * 0.35 + Math.PI * 0.65 * k;
-  const rx = (isTopspin ? 10 : 12) * sc + Math.cos(ang) * 42 * sc;
-  const ry = (isTopspin ? -42 : -46) * sc + Math.sin(ang) * 42 * sc;
+  const rx = 10 * sc + Math.cos(a1) * 42 * sc;
+  const ry = -42 * sc + Math.sin(a1) * 42 * sc;
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.ellipse(rx, ry, 10 * sc, 12 * sc, isTopspin ? -0.35 : 0.75, 0, Math.PI * 2);
+  ctx.ellipse(rx, ry, 10 * sc, 12 * sc, -0.35, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -1126,8 +1140,9 @@ function drawOpponent() {
   const isSwinging = pendingSwingAnim && pendingSwingAnim.who === 'opp' && pendingSwingAnim.timer > 0;
   if (!isSwinging) {
     let targetPos = 0;
+    // 상향 스윙일 때만 라켓을 아래(+1)로 내리고, 하향 스윙·블록은 준비 자세(0) 유지
     if (seg && seg.direction === 'near_to_opp' && elapsed >= seg.tBounce && seg.nextShotKey) {
-      targetPos = seg.nextIsBlock ? 0 : (SHOTS[seg.nextShotKey].swing === 'topspin' ? 1 : -1);
+      targetPos = (!seg.nextIsBlock && SHOTS[seg.nextShotKey].swing === 'topspin') ? 1 : 0;
     }
     if (playing) {
       oppDotPos += (targetPos - oppDotPos) * 0.35;
@@ -1183,8 +1198,9 @@ function drawPartner() {
   const isSwinging = pendingSwingAnim && pendingSwingAnim.who === 'partner' && pendingSwingAnim.timer > 0;
   if (!isSwinging) {
     let targetPos = 0;
+    // 상향 스윙일 때만 라켓을 아래(+1)로 내리고, 하향 스윙·블록은 준비 자세(0) 유지
     if (seg && seg.direction === 'opp_to_near' && seg.hitter === 'partner' && elapsed >= seg.tBounce && seg.nextShotKey) {
-      targetPos = seg.nextIsBlock ? 0 : (SHOTS[seg.nextShotKey].swing === 'topspin' ? 1 : -1);
+      targetPos = (!seg.nextIsBlock && SHOTS[seg.nextShotKey].swing === 'topspin') ? 1 : 0;
     }
     if (playing) {
       partnerDotPos += (targetPos - partnerDotPos) * 0.35;
