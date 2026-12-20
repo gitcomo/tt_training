@@ -233,10 +233,10 @@ function physZToVisZ(zPhys) {
   return a.vis + ((zPhys - a.phys) / (b.phys - a.phys)) * (b.vis - a.vis);
 }
 
-// 구질별 물리 파라미터:
-// baseV: 기준 직선 바운스 거리에서의 수평 비행속도(m/s)
-// postRatio: 바운스 후 수평 속도 유지율 (상회전은 높고 하회전은 마찰 감속)
-// powerExp: 바운스 거리 증가에 따른 파워 가속 지수 (>1 이므로 크로스/깊은 바운스일수록 더 빨리 도달)
+// 백스핀볼을 하향 스윙(정점 타격)으로 받을 때 몸을 붙이는 20cm 위치 (시각 좌표)
+const Z_20     = physZToVisZ(TABLE_L_M + 0.20);
+const OPP_Z_20 = physZToVisZ(-0.20);
+
 const SHOTS = {
   noSpin:          { name: '무회전',         type: 'nospin',   swing: 'backspin', color: '#a3e635', bounceZ: 0.85,                             netH: 0.13,        baseV: 6.0,  postRatio: 0.62, powerExp: 2.0, postH: 0.15, drop: 1.05 },
   shortBackspin:   { name: '짧은 하회전(1×)', type: 'backspin', swing: 'backspin', color: '#38bdf8', bounceZ: 0.65,                             netH: 0.13,        baseV: 4.8,  postRatio: 0.52, powerExp: 1.9, postH: 0.11, drop: 0.85 },
@@ -424,9 +424,9 @@ function triggerPreSwing(s) {
   }
 }
 
-function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock = false, fixedOpts = null) {
+function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock = false, fixedOpts = null, startY = 0.10) {
   const sh = SHOTS[shotKey];
-  const endX = (fixedOpts && fixedOpts.endX !== undefined)
+  const fullEndX = (fixedOpts && fixedOpts.endX !== undefined)
     ? fixedOpts.endX
     : (Math.random() - 0.5) * 0.68;
 
@@ -439,14 +439,14 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
         return direction === 'near_to_opp' ? (1.0 - baseZ) : baseZ;
       })();
 
-  let zStart, zEnd;
+  let zStart, zFullEnd;
   let nextShotKey = null;
   let nextIsBlock = false;
 
   if (direction === 'near_to_opp') {
     zStart = startZ !== null ? startZ : (hitter === 'partner' ? partnerZ : Z_75);
     oppTargetZ = getOppZForShot(shotKey);
-    zEnd = oppTargetZ;
+    zFullEnd = oppTargetZ;
     if (fixedOpts && fixedOpts.nextShotKey) {
       nextShotKey = fixedOpts.nextShotKey;
       nextIsBlock = !!fixedOpts.nextIsBlock;
@@ -457,9 +457,9 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     }
   } else {
     zStart = startZ !== null ? startZ : oppZ;
-    zEnd = getTargetZForShot(shotKey);
+    zFullEnd = getTargetZForShot(shotKey);
     if (hitter === 'partner') {
-      partnerTargetZ = zEnd;
+      partnerTargetZ = zFullEnd;
       if (fixedOpts && fixedOpts.nextShotKey) {
         nextShotKey = fixedOpts.nextShotKey;
         nextIsBlock = !!fixedOpts.nextIsBlock;
@@ -471,19 +471,35 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
     }
   }
 
-  // 실제 물리 좌표(m) 기반 궤적·바운스 지점·속도·이동시간 산출
-  const xStartM  = startX * TABLE_W_M;
-  const xEndM    = endX * TABLE_W_M;
-  const zStartM  = visZToPhysZ(zStart);
-  const zEndM    = visZToPhysZ(zEnd);
-  const zBounceM = bounceZ * TABLE_L_M;
+  // 정점 반구 및 20cm 전진 여부 판단:
+  // 1) 백스핀볼을 파트너/상대방이 하향 스윙으로 받을 때 → 바운스 시 20cm 전진 + 정점 반구
+  // 2) 내가 백스핀볼을 받을 때 → 45cm 고정 대신 정점에서 반응 대기
+  // (상향 스윙 응수는 기존 45cm 라인·하강 타점 그대로 유지)
+  const isIncomingBackspin = sh.type === 'backspin';
+  const isAiBackspinReturn = !!(nextShotKey && !nextIsBlock && SHOTS[nextShotKey].swing === 'backspin');
+  const isMyBackspinReceive = direction === 'opp_to_near' && hitter === 'me' && isIncomingBackspin;
+  const isBodyStepIn = isIncomingBackspin && isAiBackspinReturn && !isMyBackspinReceive;
+  const isApexHit = isMyBackspinReceive || isBodyStepIn;
 
-  // 타격점→도달점 실제 직선 경로 위의 바운스 X좌표(m)
-  const totalDzM = zEndM - zStartM;
+  // 실제 물리 좌표(m) 기반 궤적·바운스 지점·속도·이동시간 산출
+  const xStartM   = startX * TABLE_W_M;
+  const xFullEndM = fullEndX * TABLE_W_M;
+  const zStartM   = visZToPhysZ(zStart);
+  const zFullEndM = visZToPhysZ(zFullEnd);
+  const zBounceM  = bounceZ * TABLE_L_M;
+
+  // 타격점→기본 도달점 실제 직선 경로 위의 바운스 X좌표(m)
+  const totalDzM = zFullEndM - zStartM;
   const bounceFrac = Math.abs(totalDzM) > 1e-4
     ? Math.min(0.95, Math.max(0.05, (zBounceM - zStartM) / totalDzM))
     : 0.72;
-  const xBounceM = xStartM + (xEndM - xStartM) * bounceFrac;
+  const xBounceM = xStartM + (xFullEndM - xStartM) * bounceFrac;
+
+  // 정점 타격(isApexHit)이면 바운스~기본도달점(45cm)의 정중앙(최고점)에서 타격/대기
+  const xEndM = isApexHit ? (xBounceM + (xFullEndM - xBounceM) * 0.5) : xFullEndM;
+  const zEndM = isApexHit ? (zBounceM + (zFullEndM - zBounceM) * 0.5) : zFullEndM;
+  const endX  = xEndM / TABLE_W_M;
+  const zEnd  = physZToVisZ(zEndM);
 
   // 실제 물리 수평 이동 거리(m)
   const dPreM  = Math.hypot(xBounceM - xStartM, zBounceM - zStartM);
@@ -498,14 +514,15 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
   const vPost = vPre * sh.postRatio;
 
   const tBounce = Math.max(0.18, dPreM / vPre);
-  const tPost   = Math.max(0.11, dPostM / vPost);
+  const tPost   = Math.max(isApexHit ? 0.14 : 0.11, dPostM / vPost);
+  const endY    = (isApexHit || sh.risingHit) ? sh.postH : 0.10;
 
   if (!fixedOpts) {
     if (direction === 'opp_to_near' && hitter === 'partner') {
       replaySnap = {
         startDirection: 'opp_to_near',
         step1: {
-          shotKey, isBlock, startX, endX, bounceZ, zStart,
+          shotKey, isBlock, startX, endX: fullEndX, bounceZ, zStart, startY,
           oppX, oppZ, oppTargetZ,
           partnerX, partnerZ, partnerTargetZ,
           nextShotKey, nextIsBlock,
@@ -523,7 +540,7 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
           startDirection: 'near_to_opp',
           step1: null,
           step2: {
-            shotKey, isBlock, startX, endX, bounceZ, zStart,
+            shotKey, isBlock, startX, endX: fullEndX, bounceZ, zStart, startY,
             oppX, oppZ, oppTargetZ,
             partnerX, partnerZ, partnerTargetZ,
             nextShotKey, nextIsBlock,
@@ -535,11 +552,11 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
         };
         updateReplayBtn();
       } else if (replaySnap.startDirection === 'opp_to_near' && !replaySnap.step2) {
-        replaySnap.step2 = { endX, bounceZ, nextShotKey, nextIsBlock };
+        replaySnap.step2 = { endX: fullEndX, bounceZ, nextShotKey, nextIsBlock };
       }
     } else if (direction === 'opp_to_near' && hitter === 'me') {
       if (replaySnap && !replaySnap.step3) {
-        replaySnap.step3 = { endX, bounceZ };
+        replaySnap.step3 = { endX: fullEndX, bounceZ };
       }
     }
   }
@@ -547,7 +564,9 @@ function startSegment(direction, shotKey, hitter, startX, startZ = null, isBlock
   seg = {
     direction, shotKey, sh, hitter,
     isBlock,
-    startX, endX, bounceZ, zStart, zEnd,
+    isApexHit, isBodyStepIn,
+    startX, endX, fullEndX, bounceZ, zStart, zEnd, zFullEnd,
+    startY, endY,
     xStartM, xBounceM, xEndM,
     zStartM, zBounceM, zEndM,
     partnerStartX: partnerX,
@@ -597,7 +616,8 @@ function replayLastPartnerHit() {
       bounceZ: snap.bounceZ,
       nextShotKey: snap.nextShotKey,
       nextIsBlock: snap.nextIsBlock
-    }
+    },
+    snap.startY ?? 0.10
   );
 }
 
@@ -661,7 +681,7 @@ function executeMySwing(swingType) {
   const nextKey = resolveReturnShot(seg.shotKey, swingType);
   pendingSwingAnim = { who: 'me', type: SHOTS[nextKey].swing, color: getSwingColor(nextKey), timer: 0.34, dur: 0.34 };
   setWaitingUI(false);
-  startSegment('near_to_opp', nextKey, 'me', seg.endX, seg.zEnd);
+  startSegment('near_to_opp', nextKey, 'me', seg.endX, seg.zEnd, false, null, seg.endY);
 }
 
 function advanceRally() {
@@ -687,7 +707,9 @@ function advanceRally() {
     const fixedOppReturn = (s.hitter === 'partner' && replaySnap && replaySnap.step3)
       ? replaySnap.step3
       : null;
-    startSegment('opp_to_near', oppNext.shotKey, nextTarget, s.endX, oppZ, oppNext.isBlock, fixedOppReturn);
+    // 정점 반구 시 공은 정점 위치(s.zEnd)와 높이(s.endY)에서 출발
+    const ballStartZ = s.isApexHit ? s.zEnd : oppZ;
+    startSegment('opp_to_near', oppNext.shotKey, nextTarget, s.endX, ballStartZ, oppNext.isBlock, fixedOppReturn, s.endY);
   } else {
     if (s.hitter === 'me') {
       elapsed = s.tHitEnd;
@@ -699,7 +721,8 @@ function advanceRally() {
       ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
       : resolveAiShot(s.shotKey);
     partnerX = s.endX;
-    partnerZ = s.zEnd;
+    // 하향 스윙 정점 반구 시 파트너 몸은 테이블 뒤 20cm 위치(Z_20) 유지
+    partnerZ = s.isBodyStepIn ? Z_20 : s.zFullEnd;
     if (!hadPreSwing) {
       const swingType = partnerNext.isBlock ? 'block' : SHOTS[partnerNext.shotKey].swing;
       const dur = partnerNext.isBlock ? 0.28 : 0.34;
@@ -714,7 +737,8 @@ function advanceRally() {
     const fixedPartnerHit = (replaySnap && replaySnap.step2)
       ? replaySnap.step2
       : null;
-    startSegment('near_to_opp', partnerNext.shotKey, 'partner', s.endX, s.zEnd, partnerNext.isBlock, fixedPartnerHit);
+    // 공은 정점(s.zEnd)과 정점 높이(s.endY)에서 반구
+    startSegment('near_to_opp', partnerNext.shotKey, 'partner', s.endX, s.zEnd, partnerNext.isBlock, fixedPartnerHit, s.endY);
   }
 }
 
@@ -738,7 +762,9 @@ function updateBadges() {
   const oppPrefix = seg.isBlock ? '상대 블록: ' : '상대: ';
 
   if (waitingForInput) {
-    turnBadge.textContent = '내 차례! 스윙 버튼 선택';
+    turnBadge.textContent = seg.isApexHit
+      ? '내 차례! (정점 대기) 스윙 선택'
+      : '내 차례! 스윙 버튼 선택';
     turnBadge.className = 'badge wait';
     shotBadge.textContent = oppPrefix + seg.sh.name;
     shotBadge.className = 'badge ' + seg.sh.type;
@@ -1090,9 +1116,14 @@ function drawUpperBody(x, z, opts) {
 function drawOpponent() {
   if (seg && playing) {
     const targetX = seg.direction === 'near_to_opp' ? seg.endX : seg.startX;
+    // 백스핀볼을 하향 스윙으로 받을 때: 라켓을 올리는 시점(바운스 이후)에 20cm 위치로 전진
+    const stepInActive = seg.direction === 'near_to_opp' && seg.isBodyStepIn && elapsed >= seg.tBounce;
+    const desiredZ = stepInActive ? OPP_Z_20 : oppTargetZ;
+    const zLerp = stepInActive ? 0.38 : 0.25;
+
     oppX += (targetX - oppX) * 0.25;
-    oppZ += (oppTargetZ - oppZ) * 0.25;
-    if (Math.abs(oppTargetZ - oppZ) < 0.008) oppZ = oppTargetZ;
+    oppZ += (desiredZ - oppZ) * zLerp;
+    if (Math.abs(desiredZ - oppZ) < 0.005) oppZ = desiredZ;
   }
 
   const isSwinging = pendingSwingAnim && pendingSwingAnim.who === 'opp' && pendingSwingAnim.timer > 0;
@@ -1122,19 +1153,32 @@ function drawOpponent() {
 function drawPartner() {
   if (seg && playing) {
     if (seg.direction === 'opp_to_near' && seg.hitter === 'partner') {
-      const u = Math.min(1, Math.max(0, elapsed / seg.tBounce));
-      const ease = 1 - Math.pow(1 - u, 2);
-      partnerX = seg.partnerStartX + (seg.endX - seg.partnerStartX) * ease;
-      partnerZ = seg.partnerStartZ + (seg.zEnd - seg.partnerStartZ) * ease;
+      if (elapsed < seg.tBounce) {
+        // 바운스 시점까지 45/75/100cm 기본 대기선(zFullEnd)에 맞춰 진입
+        const u = Math.min(1, Math.max(0, elapsed / seg.tBounce));
+        const ease = 1 - Math.pow(1 - u, 2);
+        partnerX = seg.partnerStartX + (seg.endX - seg.partnerStartX) * ease;
+        partnerZ = seg.partnerStartZ + (seg.zFullEnd - seg.partnerStartZ) * ease;
+      } else if (seg.isBodyStepIn) {
+        // 백스핀볼을 하향 스윙으로 받을 때: 라켓을 올리는 시점(바운스 이후)에 20cm(Z_20)로 몸을 붙임
+        const uPost = Math.min(1, Math.max(0, (elapsed - seg.tBounce) / seg.tPost));
+        const easePost = 1 - Math.pow(1 - uPost, 2);
+        partnerX = seg.endX;
+        partnerZ = seg.zFullEnd + (Z_20 - seg.zFullEnd) * easePost;
+      } else {
+        partnerX = seg.endX;
+        partnerZ = seg.zFullEnd;
+      }
     } else if (seg.direction === 'near_to_opp' && seg.hitter === 'partner') {
+      // 파트너 타구 직후: 타구 시 몸 위치(partnerStartZ)에서 팔로스루(0.15초) 뒤 왼쪽 대기 위치로 빠짐
       if (elapsed > 0.15) {
         const u = Math.min(1, (elapsed - 0.15) / 0.35);
         const ease = 1 - Math.pow(1 - u, 2);
-        partnerX = seg.startX + (PARTNER_CLEAR_X - seg.startX) * ease;
-        partnerZ = seg.zStart + (PARTNER_CLEAR_Z - seg.zStart) * ease;
+        partnerX = seg.partnerStartX + (PARTNER_CLEAR_X - seg.partnerStartX) * ease;
+        partnerZ = seg.partnerStartZ + (PARTNER_CLEAR_Z - seg.partnerStartZ) * ease;
       } else {
-        partnerX = seg.startX;
-        partnerZ = seg.zStart;
+        partnerX = seg.partnerStartX;
+        partnerZ = seg.partnerStartZ;
       }
     } else if (!waitingForInput) {
       partnerX += (PARTNER_CLEAR_X - partnerX) * 0.2;
@@ -1201,14 +1245,15 @@ function getBallState(t) {
     const xM = s.xStartM + (s.xBounceM - s.xStartM) * u;
     const zM = s.zStartM + (s.zBounceM - s.zStartM) * u;
     const arch = Math.pow(Math.sin(Math.pow(u, sh.drop) * Math.PI), 0.9);
-    const y = (1 - u) * 0.10 + arch * sh.netH;
+    const y = (1 - u) * s.startY + arch * sh.netH;
     return { x: xM / TABLE_W_M, z: physZToVisZ(zM), y: Math.max(0, y), color };
   }
 
   const u = waitingForInput ? 1 : Math.min(1, (t - s.tBounce) / s.tPost);
   const xM = s.xBounceM + (s.xEndM - s.xBounceM) * u;
   const zM = s.zBounceM + (s.zEndM - s.zBounceM) * u;
-  const y = sh.risingHit
+  // 정점 반구(isApexHit) 또는 루프 상승타점(risingHit)은 u=1에서 최고점(postH)에 도달
+  const y = (s.isApexHit || sh.risingHit)
     ? Math.sin(u * Math.PI * 0.5) * sh.postH
     : Math.sin(u * Math.PI) * sh.postH;
   return { x: xM / TABLE_W_M, z: physZToVisZ(zM), y: Math.max(0, y), color };
