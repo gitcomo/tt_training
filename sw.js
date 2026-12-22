@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tt-sim-cache-v3';
+const CACHE_NAME = 'tt-sim-cache-v4';
 
 // 앱 설치 시점에 미리 캐싱할 정적 파일 목록
 const ASSETS = [
@@ -52,7 +52,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(request)
+    //fix for samsung browser: fetch(request)
+    fetch(request, { cache: 'no-store' })
       .then((response) => {
         if (response && response.ok) {
           const cloned = response.clone();
