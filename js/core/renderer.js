@@ -223,7 +223,7 @@ export const Renderer = {
       const dirX = isBackhand ? -1 : 1;
       const startX = isBackhand ? 0 : 40 * sc;
       const endX = startX + dirX * (12 + push) * sc;
-      const by = -36 * sc;
+      const by = -36 * sc; // FH·BH 신체 하한선(y = 0) 기준 동일 높이
 
       ctx.lineWidth = 4 * sc;
       ctx.beginPath();
@@ -235,12 +235,12 @@ export const Renderer = {
       ctx.ellipse(endX, by, 9 * sc, 12 * sc, 0.15 * dirX, 0, Math.PI * 2);
       ctx.fill();
       return;
-    }    
+    }
 
     if (swingType === 'backspin') {
       const sx = (isBackhand ? 0 : 58) * sc;
-      const sy0 = -25 * sc;
-      const sy1 = (-25 + 30 * t) * sc;
+      const sy0 = -25 * sc;             // FH·BH 동일 시작 높이
+      const sy1 = (-25 + 30 * t) * sc;  // FH·BH 동일 하강 궤적
 
       ctx.lineWidth = 4.5 * sc;
       ctx.beginPath();
@@ -248,20 +248,20 @@ export const Renderer = {
       ctx.lineTo(sx, sy1);
       ctx.stroke();
 
-      const rot = (isBackhand ? 0.15 : 0.35) + 0.15 * t;
+      const rot = 0.35 + 0.15 * t;      // FH·BH 동일 기울기 (타원 수직 폭 일치)
       ctx.beginPath();
       ctx.ellipse(sx, sy1, 13 * sc, 7.5 * sc, rot, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
-    // 탑스핀 스윙: 백핸드(왼쪽 하단 -> 우측 상단 호) / 포핸드(우측 허리 -> 머리 앞 호)
+    // 탑스핀 스윙: FH·BH의 모든 Y좌표·타원 크기·회전각을 신체 하한선(y = 0) 기준으로 통일
     const p0x = (isBackhand ? -24 : 66) * sc;
-    const p0y = (isBackhand ?  -6 : -2) * sc;
+    const p0y = 0;
     const p1x = (isBackhand ? -12 : 78) * sc;
-    const p1y = (isBackhand ? -48 : -42) * sc;
+    const p1y = -42 * sc;
     const p2x = (isBackhand ?  26 : 44) * sc;
-    const p2y = (isBackhand ? -54 : -64) * sc;
+    const p2y = -64 * sc;
 
     const q1x = p0x + (p1x - p0x) * t;
     const q1y = p0y + (p1y - p0y) * t;
@@ -276,9 +276,9 @@ export const Renderer = {
     ctx.quadraticCurveTo(q1x, q1y, rx, ry);
     ctx.stroke();
 
-    const racketRot = isBackhand ? (0.05 - 0.55 * t) : (0.1 - 0.75 * t);
-    const rRx = ((isBackhand ? 14 : 15) - 3 * t) * sc;
-    const rRy = ((isBackhand ? 7 : 8) + 2 * t) * sc;
+    const racketRot = 0.1 - 0.75 * t;
+    const rRx = (15 - 3 * t) * sc;
+    const rRy = (8 + 2 * t) * sc;
     ctx.beginPath();
     ctx.ellipse(rx, ry, rRx, rRy, racketRot, 0, Math.PI * 2);
     ctx.fill();
@@ -326,7 +326,7 @@ export const Renderer = {
     ctx.save();
     ctx.globalAlpha = style.alpha;
     ctx.translate(pBase.x, pBase.y);
-    ctx.rotate(lineAngle);
+    ctx.rotate(lineAngle); // 신체 하한선(y = 0)을 거리 라인과 수평 정렬
     if (style.mirrorX) ctx.scale(-1, 1);
     ctx.translate(-60 * sc * fhBlend, 0);
 
@@ -369,41 +369,21 @@ export const Renderer = {
       this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k, isBackhand);
     } else {
       let racketX, racketY, rRx, rRy, rRot;
-
-      if (isBackhand) {
-        if (dp >= 0) {
-          // 기본 준비 자세(48, -30) -> 백핸드 상향 백스윙(-24, -6)
-          racketX = (48 - 72 * dp) * sc;
-          racketY = (-30 + 24 * dp) * sc;
-          rRx     = (10 + 4 * dp) * sc;
-          rRy     = (10 - 3 * dp) * sc;
-          rRot    = 0.05 * dp;
-        } else {
-          // 기본 준비 자세(48, -30) -> 백핸드 하향 백스윙(0, -25)
-          const u = -dp;
-          racketX = (48 - 48 * u) * sc;
-          racketY = (-30 + 5 * u) * sc;
-          rRx     = (10 + 3 * u) * sc;
-          rRy     = (10 - 2.5 * u) * sc;
-          rRot    = 0.15 * u;
-        }
-      } else {
-        if (dp >= 0) {
-          // 기본 준비 자세(48, -30) -> 포핸드 상향 백스윙(66, -2)
-          racketX = (48 + 18 * dp) * sc;
-          racketY = (-30 + 28 * dp) * sc;
-          rRx     = (10 + 5 * dp) * sc;
-          rRy     = (10 - 2 * dp) * sc;
-          rRot    = 0.1 * dp;
-        } else {
-          // 기본 준비 자세(48, -30) -> 포핸드 하향 백스윙(58, -25)
-          const u = -dp;
-          racketX = (48 + 10 * u) * sc;
-          racketY = (-30 + 5 * u) * sc;
-          rRx     = (10 + 3 * u) * sc;
-          rRy     = (10 - 2.5 * u) * sc;
-          rRot    = 0.35 * u;
-        }
+      if (dp >= 0) {
+        // 기본 준비 자세(48, -30) -> 상향 백스윙: FH(66, 0) / BH(-24, 0)
+        racketX = (48 + (isBackhand ? -72 : 18) * dp) * sc;
+        racketY = (-30 + 30 * dp) * sc; // 기존 28 -> 30 (dp=1일 때 y = 0)
+        rRx     = (10 + 5 * dp) * sc;
+        rRy     = (10 - 2 * dp) * sc;
+        rRot    = 0.1 * dp;
+      } else {      
+        // 기본 준비 자세(48, -30) -> 하향 백스윙: FH(58, -25) / BH(0, -25)
+        const u = -dp;
+        racketX = (48 + (isBackhand ? -48 : 10) * u) * sc;
+        racketY = (-30 + 5 * u) * sc;
+        rRx     = (10 + 3 * u) * sc;
+        rRy     = (10 - 2.5 * u) * sc;
+        rRot    = 0.35 * u;
       }
 
       ctx.globalAlpha = Math.min(1, style.alpha + 0.3);
@@ -414,7 +394,7 @@ export const Renderer = {
     }
 
     ctx.restore();
-  },  
+  },
 
   drawBounceRing(ctx, x, z, age) {
     if (age < 0 || age > 0.32) return;

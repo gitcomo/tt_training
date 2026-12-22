@@ -51,6 +51,52 @@ export class SimulationEngine {
     this.ui.updateBadges(this);
   }
 
+  updateBackswingAnim() {
+    const s = this.state.seg;
+    if (!s) {
+      this.state.opp.dotPos = 0;
+      this.state.partner.dotPos = 0;
+      return;
+    }
+
+    let receiver = null;
+    let other = null;
+    if (s.direction === 'near_to_opp') {
+      receiver = this.state.opp;
+      other = this.state.partner;
+    } else if (s.direction === 'opp_to_near' && s.hitter === 'partner') {
+      receiver = this.state.partner;
+      other = this.state.opp;
+    } else {
+      this.state.opp.dotPos = 0;
+      this.state.partner.dotPos = 0;
+      return;
+    }
+
+    other.dotPos = 0;
+
+    const useBlockAnim = s.nextIsBlock || (s.sh.type === 'backspin' && s.nextShotKey === 'noSpin');
+    let targetDot = 0;
+    if (s.nextShotKey && !useBlockAnim) {
+      const swing = SHOTS[s.nextShotKey].swing;
+      if (swing === 'topspin') targetDot = 1;
+      else if (swing === 'backspin') targetDot = -1;
+    }
+
+    const tBounce = s.tBounce;
+    const tStart = tBounce * 0.40; // 백스윙 시작 시점 (더 앞당기려면 0.30~0.35로 조정)
+
+    if (targetDot === 0 || this.state.elapsed < tStart) {
+      receiver.dotPos = 0;
+    } else if (this.state.elapsed < tBounce) {
+      const p = (this.state.elapsed - tStart) / Math.max(0.05, tBounce - tStart);
+      const eased = 1 - (1 - p) * (1 - p); // Ease-out: 바운스 순간에 딱 맞춰 완료
+      receiver.dotPos = targetDot * eased;
+    } else {
+      receiver.dotPos = targetDot;
+    }
+  }
+
   triggerPreSwing(s) {
     if (!s.nextShotKey) return;
     const useBlockAnim = s.nextIsBlock || (s.sh.type === 'backspin' && s.nextShotKey === 'noSpin');
@@ -290,6 +336,7 @@ export class SimulationEngine {
     }
 
     this.scenario.updateActors(this);
+    this.updateBackswingAnim();
     Renderer.renderFrame(this.ctx, this.canvas, this, opts);
     requestAnimationFrame((t) => this.tick(t));
   }
