@@ -99,6 +99,7 @@ flowchart TD
 ## 세부 문서 목차
 - 엔진 상태·생명주기: [engine-lifecycle.md](./core-spec/engine-lifecycle.md)
 - 공용 인터페이스 계약: [contracts.md](./core-spec/contracts.md)
+- 시각 파라미터·라켓 조명·프리셋·불변 규칙 참조표: [docs/visual-tuning.md](visual-tuning.md)
 
 ## 연습 시나리오 스펙
 | Scenario ID | 코드 파일 | 스펙 문서 |

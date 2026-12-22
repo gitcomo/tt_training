@@ -212,7 +212,52 @@ export const Renderer = {
     ctx.restore();
   },
 
-  drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false) {
+  // lightFactor: +1(열림/커트, 밝은 반사광) ~ 0(중립/블록) ~ -1(닫힘/드라이브, 깊은 음영)
+  drawRacketFace(ctx, x, y, rx, ry, rot, baseColor, lightFactor = 0) {
+    // ▼ 구분이 너무 과하면 이 두 숫자만 낮추세요 (예: 0.35 / 0.30)
+    const BRIGHT_STRENGTH = 0.68; // 열림(하향/커트) 최대 밝기 강도
+    const DARK_STRENGTH   = 0.55; // 닫힘(상향/드라이브) 최대 어두움 강도
+
+    const safeRx = Math.max(4, rx);
+    const safeRy = Math.max(3.5, ry);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+
+    // 기본 러버 면
+    ctx.fillStyle = baseColor;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, safeRx, safeRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 천장 조명 하이라이트 / 음영 오버레이
+    if (Math.abs(lightFactor) > 0.01) {
+      ctx.clip();
+      if (lightFactor > 0) {
+        // 열림(백스핀): 천장 조명을 정면으로 받아 전체적으로 밝아지고 상단에 강한 광택
+        const topA = Math.min(0.85, BRIGHT_STRENGTH * lightFactor);
+        const botA = Math.min(0.45, BRIGHT_STRENGTH * 0.45 * lightFactor);
+        const grad = ctx.createLinearGradient(0, -safeRy, 0, safeRy);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${topA.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(255, 255, 255, ${botA.toFixed(3)})`);
+        ctx.fillStyle = grad;
+      } else {
+        // 닫힘(탑스핀): 아래를 향해 자체 그림자가 짙게 짐
+        const topA = Math.min(0.65, DARK_STRENGTH * 0.65 * -lightFactor);
+        const botA = Math.min(0.85, DARK_STRENGTH * -lightFactor);
+        const grad = ctx.createLinearGradient(0, -safeRy, 0, safeRy);
+        grad.addColorStop(0, `rgba(0, 0, 0, ${topA.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(0, 0, 0, ${botA.toFixed(3)})`);
+        ctx.fillStyle = grad;
+      }
+      ctx.fillRect(-safeRx, -safeRy, safeRx * 2, safeRy * 2);
+    }
+
+    ctx.restore();
+  },
+
+drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
     const t = Math.min(1, Math.max(0, k));
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
@@ -231,9 +276,7 @@ export const Renderer = {
       ctx.lineTo(endX, by);
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.ellipse(endX, by, 9 * sc, 12 * sc, 0.15 * dirX, 0, Math.PI * 2);
-      ctx.fill();
+      this.drawRacketFace(ctx, endX, by, 9 * sc, 12 * sc, 0.15 * dirX, color, 0);
       return;
     }
 
@@ -249,9 +292,8 @@ export const Renderer = {
       ctx.stroke();
 
       const rot = 0.35 + 0.15 * t;      // FH·BH 동일 기울기 (타원 수직 폭 일치)
-      ctx.beginPath();
-      ctx.ellipse(sx, sy1, 13 * sc, 7.5 * sc, rot, 0, Math.PI * 2);
-      ctx.fill();
+      const lightFactor = (0.75 + 0.25 * t) * lightSign; // 상대방: 밝음 / 파트너: 어두움
+      this.drawRacketFace(ctx, sx, sy1, 13 * sc, 7.5 * sc, rot, color, lightFactor);
       return;
     }
 
@@ -279,9 +321,8 @@ export const Renderer = {
     const racketRot = 0.1 - 0.75 * t;
     const rRx = (15 - 3 * t) * sc;
     const rRy = (8 + 2 * t) * sc;
-    ctx.beginPath();
-    ctx.ellipse(rx, ry, rRx, rRy, racketRot, 0, Math.PI * 2);
-    ctx.fill();
+    const lightFactor = -(0.6 + 0.4 * t) * lightSign; // 상대방: 어두움 / 파트너: 밝음
+    this.drawRacketFace(ctx, rx, ry, rRx, rRy, racketRot, color, lightFactor);
   },
 
   drawUpperBody(ctx, actor, style, swingAnim) {
@@ -312,6 +353,9 @@ export const Renderer = {
     const isOpp = style.who === 'opp';
     const isBackhand = isOpp ? (actor.x > 1 / 6) : (actor.x < -1 / 6);
 
+    // 조명 시점 부호: 상대방(+1, 타구면) / 파트너(-1, 라켓 뒷면)
+    const lightSign = isOpp ? 1 : -1;
+
     const dp = Math.max(-1, Math.min(1, actor.dotPos || 0));
     const isSwinging = swingAnim && swingAnim.who === style.who && swingAnim.timer > 0;
 
@@ -340,14 +384,18 @@ export const Renderer = {
       ctx.stroke();
     }
 
-    // 머리 (사다리꼴 우측 상단 모서리 뒤쪽에 걸치도록 먼저 그림)
-    ctx.fillStyle = style.headFill;
-    ctx.strokeStyle = style.strokeColor;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(headX, headY, headR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    const drawHead = () => {
+      ctx.fillStyle = style.headFill;
+      ctx.strokeStyle = style.strokeColor;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    // 파트너(뒷모습): 머리를 먼저 그려 상체 뒤쪽에 걸치게 유지
+    if (!isOpp) drawHead();
 
     // 기울어진 비대칭 사다리꼴 상체
     ctx.fillStyle = style.torsoFill;
@@ -363,20 +411,26 @@ export const Renderer = {
     ctx.fill();
     ctx.stroke();
 
-    // 라켓 / 스윙 애니메이션
+    // 상대방(앞모습): 머리를 나중에 그려 상체 위쪽에 오도록 처리
+    if (isOpp) drawHead();
+
+    // 라켓 / 스윙 애니메이션 (파트너도 스윙 시 투명해지지 않도록 공통 적용)
+    ctx.globalAlpha = Math.min(1, style.alpha + 0.3);
+
     if (isSwinging) {
       const k = 1 - (swingAnim.timer / (swingAnim.dur || 0.36));
-      this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k, isBackhand);
+      this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k, isBackhand, lightSign);
     } else {
-      let racketX, racketY, rRx, rRy, rRot;
+      let racketX, racketY, rRx, rRy, rRot, lightFactor;
       if (dp >= 0) {
         // 기본 준비 자세(48, -30) -> 상향 백스윙: FH(66, 0) / BH(-24, 0)
         racketX = (48 + (isBackhand ? -72 : 18) * dp) * sc;
-        racketY = (-30 + 30 * dp) * sc; // 기존 28 -> 30 (dp=1일 때 y = 0)
+        racketY = (-30 + 30 * dp) * sc;
         rRx     = (10 + 5 * dp) * sc;
         rRy     = (10 - 2 * dp) * sc;
         rRot    = 0.1 * dp;
-      } else {      
+        lightFactor = -0.85 * dp * lightSign; // 상대방: 어두움 / 파트너: 밝음
+      } else {
         // 기본 준비 자세(48, -30) -> 하향 백스윙: FH(58, -25) / BH(0, -25)
         const u = -dp;
         racketX = (48 + (isBackhand ? -48 : 10) * u) * sc;
@@ -384,13 +438,10 @@ export const Renderer = {
         rRx     = (10 + 3 * u) * sc;
         rRy     = (10 - 2.5 * u) * sc;
         rRot    = 0.35 * u;
+        lightFactor = 0.85 * u * lightSign; // 상대방: 밝음 / 파트너: 어두움
       }
 
-      ctx.globalAlpha = Math.min(1, style.alpha + 0.3);
-      ctx.fillStyle = rubberColor;
-      ctx.beginPath();
-      ctx.ellipse(racketX, racketY, Math.max(4, rRx), Math.max(3.5, rRy), rRot, 0, Math.PI * 2);
-      ctx.fill();
+      this.drawRacketFace(ctx, racketX, racketY, rRx, rRy, rRot, rubberColor, lightFactor);
     }
 
     ctx.restore();
