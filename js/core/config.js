@@ -6,6 +6,7 @@ export const CONFIG = {
   TABLE_L_M: 2.74,    // 길이 274cm
   TABLE_H_M: 0.76,    // 높이 76cm
   NET_H_M: 0.1525,    // 네트 높이 15.25cm
+  VIEW_WIDTH_SCALE: 1.3, // 눈 체감용 가로 투영 배율 (1.0 = 원본 카메라, 1.15~1.30 권장)
   BODY_SCALE: 0.75,
   SWING_LEAD: 0.16,   // 임팩트 선행 스윙 애니메이션 시간(초)
 
@@ -15,7 +16,7 @@ export const CONFIG = {
   Z_100: 1.42,
 
   // 파트너 타구 후 왼쪽 대기 위치
-  PARTNER_CLEAR_X: -0.49,
+  PARTNER_CLEAR_X: -0.30,
   PARTNER_CLEAR_Z: 1.30,
 
   // 상대방 거리(z) 기준
@@ -107,7 +108,7 @@ export const Camera = (() => {
       const cz = Math.max(0.15, vx * fwd[0] + vy * fwd[1] + vz * fwd[2]);
 
       return {
-        x: CONFIG.W / 2 + (cx / cz) * focal,
+        x: CONFIG.W / 2 + (cx / cz) * focal * CONFIG.VIEW_WIDTH_SCALE,
         y: CONFIG.H / 2 - (cy / cz) * focal,
         scale: focal / (cz * 320)
       };

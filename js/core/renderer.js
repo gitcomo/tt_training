@@ -214,123 +214,164 @@ export const Renderer = {
 
   drawSwingArc(ctx, sc, swingType, color, k) {
     const t = Math.min(1, Math.max(0, k));
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineCap = 'round';
 
     if (swingType === 'block') {
       const push = Math.sin(t * Math.PI) * 14 * sc;
-      ctx.strokeStyle = color;
       ctx.lineWidth = 4 * sc;
-      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(22 * sc, -38 * sc);
-      ctx.lineTo((34 + push) * sc, -38 * sc);
+      ctx.moveTo(40 * sc, -36 * sc);
+      ctx.lineTo((52 + push) * sc, -36 * sc);
       ctx.stroke();
 
-      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.ellipse((34 + push) * sc, -38 * sc, 9 * sc, 12 * sc, 0.15, 0, Math.PI * 2);
+      ctx.ellipse((52 + push) * sc, -36 * sc, 9 * sc, 12 * sc, 0.15, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
     if (swingType === 'backspin') {
-      const sx = 32 * sc;
-      const sy0 = -38 * sc;
-      const sy1 = (-38 + 42 * t) * sc;
+      const sx = 56 * sc;
+      const sy0 = -50 * sc;
+      const sy1 = (-50 + 44 * t) * sc;
 
-      ctx.strokeStyle = color;
       ctx.lineWidth = 4.5 * sc;
-      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(sx, sy0);
       ctx.lineTo(sx, sy1);
       ctx.stroke();
 
-      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.ellipse(sx, sy1, 10 * sc, 12 * sc, 0.75, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy1, 12 * sc, 8 * sc, 0.55, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
-    ctx.strokeStyle = color;
+    // 탑스핀 스윙: 허리 높이 백스윙(P0) -> 바깥쪽 호(P1) -> 머리 앞쪽(P2)
+    const p0x = 66 * sc, p0y = -2 * sc;
+    const p1x = 78 * sc, p1y = -42 * sc;
+    const p2x = 44 * sc, p2y = -64 * sc;
+
+    const q1x = p0x + (p1x - p0x) * t;
+    const q1y = p0y + (p1y - p0y) * t;
+    const m1x = p1x + (p2x - p1x) * t;
+    const m1y = p1y + (p2y - p1y) * t;
+    const rx  = q1x + (m1x - q1x) * t;
+    const ry  = q1y + (m1y - q1y) * t;
+
     ctx.lineWidth = 4.5 * sc;
-    ctx.lineCap = 'round';
     ctx.beginPath();
-    const a0 = Math.PI * 0.35;
-    const a1 = a0 - Math.PI * 0.85 * t;
-    ctx.arc(10 * sc, -42 * sc, 44 * sc, a0, a1, true);
+    ctx.moveTo(p0x, p0y);
+    ctx.quadraticCurveTo(q1x, q1y, rx, ry);
     ctx.stroke();
 
-    const rx = 10 * sc + Math.cos(a1) * 42 * sc;
-    const ry = -42 * sc + Math.sin(a1) * 42 * sc;
-    ctx.fillStyle = color;
+    const racketRot = 0.1 - 0.75 * t;
+    const rRx = (15 - 3 * t) * sc;
+    const rRy = (8 + 2 * t) * sc;
     ctx.beginPath();
-    ctx.ellipse(rx, ry, 10 * sc, 12 * sc, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(rx, ry, rRx, rRy, racketRot, 0, Math.PI * 2);
     ctx.fill();
   },
 
   drawUpperBody(ctx, actor, style, swingAnim) {
     const mToY = (m) => (m / CONFIG.NET_H_M) * CONFIG.NET_H;
-    const halfBaseX = (0.21 * CONFIG.BODY_SCALE) / CONFIG.TABLE_W_M;
-    const halfNeckX = (0.11 * CONFIG.BODY_SCALE) / CONFIG.TABLE_W_M;
-    const torsoTopY = mToY(0.54 * CONFIG.BODY_SCALE);
 
-    const pBase    = Camera.project(actor.x, actor.z, 0);
-    const pBaseL   = Camera.project(actor.x - halfBaseX, actor.z, 0);
-    const pBaseR   = Camera.project(actor.x + halfBaseX, actor.z, 0);
-    const pNeckL   = Camera.project(actor.x - halfNeckX, actor.z, torsoTopY);
-    const pNeckR   = Camera.project(actor.x + halfNeckX, actor.z, torsoTopY);
-    const pHeadC   = Camera.project(actor.x, actor.z, mToY(0.65 * CONFIG.BODY_SCALE));
-    const pHeadTop = Camera.project(actor.x, actor.z, mToY(CONFIG.UPPER_BODY_H_M));
+    // 3D 투영으로 위치(pBase), 원근 크기(sc), 해당 z의 거리선 기울기(lineAngle) 계산
+    const pBase     = Camera.project(actor.x, actor.z, 0);
+    const pHeadTop  = Camera.project(actor.x, actor.z, mToY(CONFIG.UPPER_BODY_H_M));
+    const pLineL    = Camera.project(-0.54, actor.z, 0);
+    const pLineR    = Camera.project( 0.54, actor.z, 0);
+    const lineAngle = Math.atan2(pLineR.y - pLineL.y, pLineR.x - pLineL.x);
 
     const bodyH = Math.max(18, pBase.y - pHeadTop.y);
     const sc    = bodyH / 92;
-    const headR = Math.max(4, Math.abs(pHeadC.y - pHeadTop.y));
+
+    // 스케치 비율 (pBase 원점 기준 2D 로컬 좌표, mirrorX로 상대방 거울 반전)
+    const baseL = -46 * sc;
+    const baseR =  28 * sc;
+    const topL  =  -4 * sc;
+    const topR  =  32 * sc;
+    const topY  = -60 * sc;
+
+    const headX =  33 * sc;
+    const headY = -70 * sc;
+    const headR = Math.max(5, 20 * sc);
+
+    // 상대방: 포핸드(회색), 파트너: 백핸드(빨강)
+    const rubberColor = style.who === 'opp' ? '#9ca3af' : '#e11d48';
 
     ctx.save();
     ctx.globalAlpha = style.alpha;
+    ctx.translate(pBase.x, pBase.y);
+    ctx.rotate(lineAngle);
+    if (style.mirrorX) ctx.scale(-1, 1);
+    ctx.translate(-60 * sc, 0); // 몸통 중앙 대신 라켓 임팩트 지점을 actor.x(공 위치)에 정렬
 
+    // 바닥 기준선 (파트너)
     if (style.showBaseLine) {
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(pBaseL.x, pBaseL.y);
-      ctx.lineTo(pBaseR.x, pBaseR.y);
+      ctx.moveTo(baseL, 0);
+      ctx.lineTo(baseR, 0);
       ctx.stroke();
     }
 
+    // 머리 (사다리꼴 우측 상단 모서리 뒤쪽에 걸치도록 먼저 그림)
+    ctx.fillStyle = style.headFill;
+    ctx.strokeStyle = style.strokeColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 기울어진 비대칭 사다리꼴 상체
     ctx.fillStyle = style.torsoFill;
     ctx.strokeStyle = style.strokeColor;
     ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(pBaseL.x, pBaseL.y);
-    ctx.lineTo(pNeckL.x, pNeckL.y);
-    ctx.lineTo(pNeckR.x, pNeckR.y);
-    ctx.lineTo(pBaseR.x, pBaseR.y);
+    ctx.moveTo(baseL, 0);
+    ctx.lineTo(topL, topY);
+    ctx.lineTo(topR, topY);
+    ctx.lineTo(baseR, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = style.headFill;
-    ctx.beginPath();
-    ctx.arc(pHeadC.x, pHeadC.y, headR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.translate(pBase.x, pBase.y);
-    if (style.mirrorX) ctx.scale(-1, 1);
-
+    // 라켓 / 스윙 애니메이션
     const isSwinging = swingAnim && swingAnim.who === style.who && swingAnim.timer > 0;
     if (isSwinging) {
       const k = 1 - (swingAnim.timer / (swingAnim.dur || 0.36));
-      this.drawSwingArc(ctx, sc, swingAnim.type, swingAnim.color, k);
+      this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k);
     } else {
-      const dotY = (-38 + actor.dotPos * 26) * sc;
+      const dp = Math.max(-1, Math.min(1, actor.dotPos || 0));
+      let racketX, racketY, rRx, rRy, rRot;
+
+      if (dp >= 0) {
+        // 중립(0) -> 탑스핀 백스윙(+1): 허리 높이에서 거리를 두고 가로 타원으로 전환
+        racketX = (48 + 18 * dp) * sc;
+        racketY = (-30 + 28 * dp) * sc;
+        rRx     = (10 + 5 * dp) * sc;
+        rRy     = (10 - 2 * dp) * sc;
+        rRot    = 0.1 * dp;
+      } else {
+        // 중립(0) -> 백스핀 백스윙(-1): 상단 준비 위치
+        const u = -dp;
+        racketX = (48 + 8 * u) * sc;
+        racketY = (-30 - 20 * u) * sc;
+        rRx     = (10 + 2 * u) * sc;
+        rRy     = (10 - 2 * u) * sc;
+        rRot    = -0.35 * u;
+      }
+
       ctx.globalAlpha = Math.min(1, style.alpha + 0.3);
-      ctx.fillStyle = '#e11d48';
+      ctx.fillStyle = rubberColor;
       ctx.beginPath();
-      ctx.ellipse(32 * sc, dotY, Math.max(3.5, 7.5 * sc), Math.max(4.5, 9.5 * sc), 0.2, 0, Math.PI * 2);
+      ctx.ellipse(racketX, racketY, Math.max(4, rRx), Math.max(3.5, rRy), rRot, 0, Math.PI * 2);
       ctx.fill();
     }
 
