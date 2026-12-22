@@ -212,7 +212,7 @@ export const Renderer = {
     ctx.restore();
   },
 
-  drawSwingArc(ctx, sc, swingType, color, k) {
+  drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false) {
     const t = Math.min(1, Math.max(0, k));
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
@@ -220,22 +220,27 @@ export const Renderer = {
 
     if (swingType === 'block') {
       const push = Math.sin(t * Math.PI) * 14 * sc;
+      const dirX = isBackhand ? -1 : 1;
+      const startX = isBackhand ? 0 : 40 * sc;
+      const endX = startX + dirX * (12 + push) * sc;
+      const by = -36 * sc;
+
       ctx.lineWidth = 4 * sc;
       ctx.beginPath();
-      ctx.moveTo(40 * sc, -36 * sc);
-      ctx.lineTo((52 + push) * sc, -36 * sc);
+      ctx.moveTo(startX, by);
+      ctx.lineTo(endX, by);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.ellipse((52 + push) * sc, -36 * sc, 9 * sc, 12 * sc, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(endX, by, 9 * sc, 12 * sc, 0.15 * dirX, 0, Math.PI * 2);
       ctx.fill();
       return;
-    }
+    }    
 
     if (swingType === 'backspin') {
-      const sx = 56 * sc;
-      const sy0 = -50 * sc;
-      const sy1 = (-50 + 44 * t) * sc;
+      const sx = (isBackhand ? 0 : 58) * sc;
+      const sy0 = -25 * sc;
+      const sy1 = (-25 + 30 * t) * sc;
 
       ctx.lineWidth = 4.5 * sc;
       ctx.beginPath();
@@ -243,16 +248,20 @@ export const Renderer = {
       ctx.lineTo(sx, sy1);
       ctx.stroke();
 
+      const rot = (isBackhand ? 0.15 : 0.35) + 0.15 * t;
       ctx.beginPath();
-      ctx.ellipse(sx, sy1, 12 * sc, 8 * sc, 0.55, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy1, 13 * sc, 7.5 * sc, rot, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
-    // 탑스핀 스윙: 허리 높이 백스윙(P0) -> 바깥쪽 호(P1) -> 머리 앞쪽(P2)
-    const p0x = 66 * sc, p0y = -2 * sc;
-    const p1x = 78 * sc, p1y = -42 * sc;
-    const p2x = 44 * sc, p2y = -64 * sc;
+    // 탑스핀 스윙: 백핸드(왼쪽 하단 -> 우측 상단 호) / 포핸드(우측 허리 -> 머리 앞 호)
+    const p0x = (isBackhand ? -24 : 66) * sc;
+    const p0y = (isBackhand ?  -6 : -2) * sc;
+    const p1x = (isBackhand ? -12 : 78) * sc;
+    const p1y = (isBackhand ? -48 : -42) * sc;
+    const p2x = (isBackhand ?  26 : 44) * sc;
+    const p2y = (isBackhand ? -54 : -64) * sc;
 
     const q1x = p0x + (p1x - p0x) * t;
     const q1y = p0y + (p1y - p0y) * t;
@@ -267,9 +276,9 @@ export const Renderer = {
     ctx.quadraticCurveTo(q1x, q1y, rx, ry);
     ctx.stroke();
 
-    const racketRot = 0.1 - 0.75 * t;
-    const rRx = (15 - 3 * t) * sc;
-    const rRy = (8 + 2 * t) * sc;
+    const racketRot = isBackhand ? (0.05 - 0.55 * t) : (0.1 - 0.75 * t);
+    const rRx = ((isBackhand ? 14 : 15) - 3 * t) * sc;
+    const rRy = ((isBackhand ? 7 : 8) + 2 * t) * sc;
     ctx.beginPath();
     ctx.ellipse(rx, ry, rRx, rRy, racketRot, 0, Math.PI * 2);
     ctx.fill();
@@ -299,15 +308,27 @@ export const Renderer = {
     const headY = -70 * sc;
     const headR = Math.max(5, 20 * sc);
 
-    // 상대방: 포핸드(회색), 파트너: 백핸드(빨강)
-    const rubberColor = style.who === 'opp' ? '#9ca3af' : '#e11d48';
+    // 백핸드 판별: 파트너는 왼쪽 1/3 지점(-1/6) 미만, 상대방은 거울 대칭(+1/6) 초과
+    const isOpp = style.who === 'opp';
+    const isBackhand = isOpp ? (actor.x > 1 / 6) : (actor.x < -1 / 6);
+
+    const dp = Math.max(-1, Math.min(1, actor.dotPos || 0));
+    const isSwinging = swingAnim && swingAnim.who === style.who && swingAnim.timer > 0;
+
+    // 대기 자세(dp === 0)에서는 기본 러버색 유지, 백핸드 백스윙/스윙 시에만 색상 반전
+    const isBackhandActive = isBackhand && (isSwinging || Math.abs(dp) > 0.05);
+    const rubberColor = (isOpp !== isBackhandActive) ? '#9ca3af' : '#e11d48';
+
+    // 포핸드(라켓 우측 -60*sc) <-> 백핸드(몸 중심 0) 타점 오프셋을 경계 부근에서 부드럽게 보간
+    const sideX = isOpp ? -actor.x : actor.x;
+    const fhBlend = Math.max(0, Math.min(1, (sideX - (-0.22)) / 0.10));
 
     ctx.save();
     ctx.globalAlpha = style.alpha;
     ctx.translate(pBase.x, pBase.y);
     ctx.rotate(lineAngle);
     if (style.mirrorX) ctx.scale(-1, 1);
-    ctx.translate(-60 * sc, 0); // 몸통 중앙 대신 라켓 임팩트 지점을 actor.x(공 위치)에 정렬
+    ctx.translate(-60 * sc * fhBlend, 0);
 
     // 바닥 기준선 (파트너)
     if (style.showBaseLine) {
@@ -343,29 +364,46 @@ export const Renderer = {
     ctx.stroke();
 
     // 라켓 / 스윙 애니메이션
-    const isSwinging = swingAnim && swingAnim.who === style.who && swingAnim.timer > 0;
     if (isSwinging) {
       const k = 1 - (swingAnim.timer / (swingAnim.dur || 0.36));
-      this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k);
+      this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k, isBackhand);
     } else {
-      const dp = Math.max(-1, Math.min(1, actor.dotPos || 0));
       let racketX, racketY, rRx, rRy, rRot;
 
-      if (dp >= 0) {
-        // 중립(0) -> 탑스핀 백스윙(+1): 허리 높이에서 거리를 두고 가로 타원으로 전환
-        racketX = (48 + 18 * dp) * sc;
-        racketY = (-30 + 28 * dp) * sc;
-        rRx     = (10 + 5 * dp) * sc;
-        rRy     = (10 - 2 * dp) * sc;
-        rRot    = 0.1 * dp;
+      if (isBackhand) {
+        if (dp >= 0) {
+          // 기본 준비 자세(48, -30) -> 백핸드 상향 백스윙(-24, -6)
+          racketX = (48 - 72 * dp) * sc;
+          racketY = (-30 + 24 * dp) * sc;
+          rRx     = (10 + 4 * dp) * sc;
+          rRy     = (10 - 3 * dp) * sc;
+          rRot    = 0.05 * dp;
+        } else {
+          // 기본 준비 자세(48, -30) -> 백핸드 하향 백스윙(0, -25)
+          const u = -dp;
+          racketX = (48 - 48 * u) * sc;
+          racketY = (-30 + 5 * u) * sc;
+          rRx     = (10 + 3 * u) * sc;
+          rRy     = (10 - 2.5 * u) * sc;
+          rRot    = 0.15 * u;
+        }
       } else {
-        // 중립(0) -> 백스핀 백스윙(-1): 상단 준비 위치
-        const u = -dp;
-        racketX = (48 + 8 * u) * sc;
-        racketY = (-30 - 20 * u) * sc;
-        rRx     = (10 + 2 * u) * sc;
-        rRy     = (10 - 2 * u) * sc;
-        rRot    = -0.35 * u;
+        if (dp >= 0) {
+          // 기본 준비 자세(48, -30) -> 포핸드 상향 백스윙(66, -2)
+          racketX = (48 + 18 * dp) * sc;
+          racketY = (-30 + 28 * dp) * sc;
+          rRx     = (10 + 5 * dp) * sc;
+          rRy     = (10 - 2 * dp) * sc;
+          rRot    = 0.1 * dp;
+        } else {
+          // 기본 준비 자세(48, -30) -> 포핸드 하향 백스윙(58, -25)
+          const u = -dp;
+          racketX = (48 + 10 * u) * sc;
+          racketY = (-30 + 5 * u) * sc;
+          rRx     = (10 + 3 * u) * sc;
+          rRy     = (10 - 2.5 * u) * sc;
+          rRot    = 0.35 * u;
+        }
       }
 
       ctx.globalAlpha = Math.min(1, style.alpha + 0.3);
@@ -376,7 +414,7 @@ export const Renderer = {
     }
 
     ctx.restore();
-  },
+  },  
 
   drawBounceRing(ctx, x, z, age) {
     if (age < 0 || age > 0.32) return;
