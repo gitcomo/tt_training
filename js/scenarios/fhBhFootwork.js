@@ -210,7 +210,7 @@ export const fhBhFootwork = {
     if (s && state.playing) {
       const targetX = s.direction === 'near_to_opp' ? s.endX : s.startX;
       const stepInActive = s.direction === 'near_to_opp' && s.isBodyStepIn && state.elapsed >= s.tBounce;
-      const desiredZ = stepInActive ? CONFIG.OPP_Z_20 : state.opp.targetZ;
+      const desiredZ = stepInActive ? CONFIG.OPP_Z_CONTACT : state.opp.targetZ;
       const zLerp = stepInActive ? 0.38 : 0.25;
 
       state.opp.x += (targetX - state.opp.x) * 0.25;

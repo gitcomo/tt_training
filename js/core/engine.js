@@ -28,7 +28,7 @@ export class SimulationEngine {
       trail: [],
       playedEvents: new Set(),
       pendingSwingAnim: null,
-      opp:     { x: 0, z: CONFIG.OPP_Z_45, targetZ: CONFIG.OPP_Z_45, dotPos: 0 },
+      opp:     { x: 0, z: CONFIG.OPP_Z_CLOSE, targetZ: CONFIG.OPP_Z_CLOSE, dotPos: 0 },
       partner: { x: CONFIG.PARTNER_CLEAR_X, z: CONFIG.PARTNER_CLEAR_Z, targetZ: CONFIG.PARTNER_CLEAR_Z, dotPos: 0 },
       scenarioData: {}
     };
@@ -144,7 +144,7 @@ export class SimulationEngine {
     let nextIsBlock = false;
 
     if (direction === 'near_to_opp') {
-      zStart = startZ !== null ? startZ : (hitter === 'partner' ? this.state.partner.z : CONFIG.Z_75);
+      zStart = startZ !== null ? startZ : (hitter === 'partner' ? this.state.partner.z : CONFIG.Z_HALF_MID);
       this.state.opp.targetZ = ShotUtils.getOppZ(shotKey);
       zFullEnd = this.state.opp.targetZ;
       if (fixedOpts && fixedOpts.nextShotKey) {

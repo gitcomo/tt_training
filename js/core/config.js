@@ -11,31 +11,31 @@ export const CONFIG = {
   SWING_LEAD: 0.16,   // 임팩트 선행 스윙 애니메이션 시간(초)
 
   // 내 쪽 가상 거리선 깊이(z)
-  Z_45: 1.18,
-  Z_75: 1.30,
-  Z_100: 1.42,
+  Z_CLOSE: 1.18,
+  Z_HALF_MID: 1.30,
+  Z_MID: 1.42,
 
   // 파트너 타구 후 왼쪽 대기 위치
   PARTNER_CLEAR_X: -0.30,
   PARTNER_CLEAR_Z: 1.30,
 
   // 상대방 거리(z) 기준
-  OPP_Z_45: -0.10,
-  OPP_Z_75: -0.28,
-  OPP_Z_100: -0.46
+  OPP_Z_CLOSE: -0.10,
+  OPP_Z_HALF_MID: -0.28,
+  OPP_Z_MID: -0.46
 };
 
 CONFIG.UPPER_BODY_H_M = CONFIG.TABLE_H_M * CONFIG.BODY_SCALE;
 
 const Z_MAP = [
-  { vis: CONFIG.OPP_Z_100, phys: -1.00 },
-  { vis: CONFIG.OPP_Z_75,  phys: -0.75 },
-  { vis: CONFIG.OPP_Z_45,  phys: -0.45 },
+  { vis: CONFIG.OPP_Z_MID, phys: -1.00 },
+  { vis: CONFIG.OPP_Z_HALF_MID,  phys: -0.75 },
+  { vis: CONFIG.OPP_Z_CLOSE,  phys: -0.45 },
   { vis: 0.0,              phys:  0.00 },
   { vis: 1.0,              phys:  CONFIG.TABLE_L_M },
-  { vis: CONFIG.Z_45,      phys:  CONFIG.TABLE_L_M + 0.45 },
-  { vis: CONFIG.Z_75,      phys:  CONFIG.TABLE_L_M + 0.75 },
-  { vis: CONFIG.Z_100,     phys:  CONFIG.TABLE_L_M + 1.00 }
+  { vis: CONFIG.Z_CLOSE,      phys:  CONFIG.TABLE_L_M + 0.45 },
+  { vis: CONFIG.Z_HALF_MID,      phys:  CONFIG.TABLE_L_M + 0.75 },
+  { vis: CONFIG.Z_MID,     phys:  CONFIG.TABLE_L_M + 1.00 }
 ];
 
 export const Coord = {
@@ -70,8 +70,8 @@ export const Coord = {
   }
 };
 
-CONFIG.Z_20     = Coord.physZToVisZ(CONFIG.TABLE_L_M + 0.20);
-CONFIG.OPP_Z_20 = Coord.physZToVisZ(-0.20);
+CONFIG.Z_CONTACT     = Coord.physZToVisZ(CONFIG.TABLE_L_M + 0.20);
+CONFIG.OPP_Z_CONTACT = Coord.physZToVisZ(-0.20);
 
 export const Camera = (() => {
   const pos = [0.62, 1.42, 5.15];

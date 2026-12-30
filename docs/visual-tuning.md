@@ -52,8 +52,8 @@ OLED 어두운 바닥 환경 기준으로 공·라켓·거리선의 대비를 �
 | 테이블 하부 프레임·다리 | `drawTable` | 몸체 `#5c1419`, 다리 `#7f1d1d` (`[-0.41, -0.29]`, `[0.28, 0.41]`) | 몸체 `z = 0.96`, 다리 `z = 0.97` |
 | 네트 면·격자 | `drawNet` | 면 `rgba(15, 23, 42, 0.32)`, 격자 `rgba(226, 232, 240, 0.28)` (`lineWidth = 1`) | 가로 3줄, 세로 `i = -5..5` (`0.1` 간격) |
 | 네트 상단 테이프·기둥 | `drawNet` | 상단 `#f8fafc` (`2.4`), 기둥 `#0f172a` (`3.5`) | 위치 `z = 0.5`, `x = -0.55..0.55` |
-| 상대 쪽 거리선 (`OPP_Z_*`) | `drawOppGuideLines` | `45` sky / `75` orange / `100` red, 선 `0.45`, 글자 `0.85`, 점선 `[5, 5]`, 두께 `1.4`, `10px` | 라벨 오프셋 `pL.x - 22`, `pL.y + 3` |
-| 파트너 쪽 거리선 (`Z_*`) | `drawGuideLines` | `Z_45` `rgba(56,189,248)` / `Z_75` `rgba(251,146,60)` / `Z_100` `rgba(248,113,113)`, 선 `0.72`, 글자 `0.98`, 점선 `[7, 6]`, 두께 `1.8`, `11px` | 거리선 기울기(`angle`)에 맞춰 라벨 회전 |
+| 상대 쪽 거리선 (`OPP_Z_*`) | `drawOppGuideLines` | `전진` sky / `중전진` orange / `중진` red, 선 `0.45`, 글자 `0.85`, 점선 `[5, 5]`, 두께 `1.4`, `10px` | 라벨 오프셋 `pL.x - 22`, `pL.y + 3` |
+| 파트너 쪽 거리선 (`Z_*`) | `drawGuideLines` | `Z_CLOSE` `rgba(56,189,248)` / `Z_HALF_MID` `rgba(251,146,60)` / `Z_MID` `rgba(248,113,113)`, 선 `0.72`, 글자 `0.98`, 점선 `[7, 6]`, 두께 `1.8`, `11px` | 거리선 기울기(`angle`)에 맞춰 라벨 회전 |
 
 ---
 
@@ -70,7 +70,7 @@ OLED 어두운 바닥 환경 기준으로 공·라켓·거리선의 대비를 �
 | 라켓 불투명도 보정 | `drawUpperBody` | `Math.min(1, style.alpha + 0.3)` | 대기·백스윙·스윙 모두 동일 적용 (파트너 `0.78`) |
 | 상체 기준 스케일 | `drawUpperBody` | `bodyH = Math.max(18, pBase.y - pHeadTop.y)`, `sc = bodyH / 92` | `CONFIG.UPPER_BODY_H_M` 연동 |
 | 3D 상체 실측 비례 | `TORSO_MODEL` | `waistW: 0.34`, `neckW: 0.21`, `torsoLen: 0.48`, `leanDeg: 42`, `headRadius: 0.10`, `headOffset: 0.135` | 단위: m / deg, 선 두께 `1.6`, `lineJoin = 'round'` |
-| 상체 크기 배율·기준 시야각 | `TORSO_MODEL` | `partnerScale: 1.30`, `oppScale: 1.35`, `refX: -0.36`, `oppRefX: -0.5`, `refZ: null` | `refZ: null`이면 `CONFIG.Z_75` (`opp`는 `OPP_Z_75`) 사용 |
+| 상체 크기 배율·기준 시야각 | `TORSO_MODEL` | `partnerScale: 1.30`, `oppScale: 1.35`, `refX: -0.36`, `oppRefX: -0.5`, `refZ: null` | `refZ: null`이면 `CONFIG.Z_HALF_MID` (`opp`는 `OPP_Z_HALF_MID`) 사용 |
 | 백핸드 영역 판별 | `drawUpperBody` | `isOpp ? actor.x > 1/6 : actor.x < -1/6` | 왼쪽 1/3 경계 기준 (상대는 거울 대칭) |
 | FH↔BH 타점 보간 | `drawUpperBody` | `fhBlend = clamp((sideX - (-0.22)) / 0.10)`, 오프셋 `-prof.topspinFH.hit.x * sc * fhBlend` | 3D 상향 타격점(`hit.x`)과 자동 동기화 |
 | 러버 색상·반전 조건 | `drawUpperBody` | `#9ca3af`(회색) / `#e11d48`(빨강), `isBackhandActive = isBackhand && (isSwinging || Math.abs(dp) > 0.05)` | 대기(`dp === 0`)에서는 기본 러버색 유지 |

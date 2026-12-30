@@ -30,15 +30,15 @@ export const ShotUtils = {
   },
 
   getTargetZ(shotKey) {
-    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.Z_45;
-    if (shotKey === 'powerTopspin') return CONFIG.Z_100;
-    return CONFIG.Z_75;
+    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.Z_CLOSE;
+    if (shotKey === 'powerTopspin') return CONFIG.Z_MID;
+    return CONFIG.Z_HALF_MID;
   },
 
   getOppZ(shotKey) {
-    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.OPP_Z_45;
-    if (shotKey === 'powerTopspin') return CONFIG.OPP_Z_100;
-    return CONFIG.OPP_Z_75;
+    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.OPP_Z_CLOSE;
+    if (shotKey === 'powerTopspin') return CONFIG.OPP_Z_MID;
+    return CONFIG.OPP_Z_HALF_MID;
   },
 
   computeBallState(seg, t, waitingForInput, isBlind) {

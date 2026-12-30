@@ -3,7 +3,7 @@ import { SHOTS, ShotUtils } from '../core/shots.js';
 
 export const doublesStep = {
   id: 'doublesStep',
-  name: '복식 스텝 연습ᆽ',
+  name: '복식 스텝 연습',
   hasPartner: true,
   showOppGuides: true,
 
@@ -196,7 +196,7 @@ export const doublesStep = {
         ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
         : this.resolveAiShot(s.shotKey);
       state.partner.x = s.endX;
-      state.partner.z = s.isBodyStepIn ? CONFIG.Z_20 : s.zFullEnd;
+      state.partner.z = s.isBodyStepIn ? CONFIG.Z_CONTACT : s.zFullEnd;
 
       if (!hadPreSwing) {
         const useBlockAnim = partnerNext.isBlock || (s.sh.type === 'backspin' && partnerNext.shotKey === 'noSpin');
@@ -225,7 +225,7 @@ export const doublesStep = {
     if (s && state.playing) {
       const targetX = s.direction === 'near_to_opp' ? s.endX : s.startX;
       const stepInActive = s.direction === 'near_to_opp' && s.isBodyStepIn && state.elapsed >= s.tBounce;
-      const desiredZ = stepInActive ? CONFIG.OPP_Z_20 : state.opp.targetZ;
+      const desiredZ = stepInActive ? CONFIG.OPP_Z_CONTACT : state.opp.targetZ;
       const zLerp = stepInActive ? 0.38 : 0.25;
 
       state.opp.x += (targetX - state.opp.x) * 0.25;
@@ -257,7 +257,7 @@ export const doublesStep = {
           const uPost = Math.min(1, Math.max(0, (state.elapsed - s.tBounce) / s.tPost));
           const easePost = 1 - Math.pow(1 - uPost, 2);
           state.partner.x = s.endX;
-          state.partner.z = s.zFullEnd + (CONFIG.Z_20 - s.zFullEnd) * easePost;
+          state.partner.z = s.zFullEnd + (CONFIG.Z_CONTACT - s.zFullEnd) * easePost;
         } else {
           state.partner.x = s.endX;
           state.partner.z = s.zFullEnd;

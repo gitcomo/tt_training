@@ -13,7 +13,7 @@ const TORSO_MODEL = {
   oppScale: 1.35,     // 상대방 크기 배율 (테이블 폭의 약 1/3 수준)
   refX: -0.36,        // 파트너 시야각 기준 X
   oppRefX: -0.5,      // 상대방 시야각 기준 X (테이블 왼쪽 끝)
-  refZ: null          // null이면 CONFIG.Z_75 사용
+  refZ: null          // null이면 CONFIG.Z_HALF_MID 사용
 };
 
 // who('partner' | 'opp')별 투영 프로필 캐시 (모듈 내부 전용)
@@ -45,9 +45,9 @@ export const Renderer = {
   drawOppGuideLines(ctx, showGuide) {
     if (!showGuide) return;
     const lines = [
-      { z: CONFIG.OPP_Z_45,  color: 'rgba(56, 189, 248, 0.45)',  textColor: 'rgba(56, 189, 248, 0.85)',  label: '45' },
-      { z: CONFIG.OPP_Z_75,  color: 'rgba(251, 146, 60, 0.45)',  textColor: 'rgba(251, 146, 60, 0.85)',  label: '75' },
-      { z: CONFIG.OPP_Z_100, color: 'rgba(248, 113, 113, 0.45)', textColor: 'rgba(248, 113, 113, 0.85)', label: '100' }
+      { z: CONFIG.OPP_Z_CLOSE,  color: 'rgba(56, 189, 248, 0.45)',  textColor: 'rgba(56, 189, 248, 0.85)',  label: '전진' },
+      { z: CONFIG.OPP_Z_HALF_MID,  color: 'rgba(251, 146, 60, 0.45)',  textColor: 'rgba(251, 146, 60, 0.85)',  label: '중전진' },
+      { z: CONFIG.OPP_Z_MID, color: 'rgba(248, 113, 113, 0.45)', textColor: 'rgba(248, 113, 113, 0.85)', label: '중진' }
     ];
 
     ctx.save();
@@ -191,9 +191,9 @@ export const Renderer = {
   drawGuideLines(ctx, showGuide) {
     if (!showGuide) return;
     const lines = [
-      { z: CONFIG.Z_45,  color: 'rgba(56, 189, 248, 0.72)',  textColor: 'rgba(56, 189, 248, 0.98)',  label: '45cm (무회전/커트/루프)' },
-      { z: CONFIG.Z_75,  color: 'rgba(251, 146, 60, 0.72)',  textColor: 'rgba(251, 146, 60, 0.98)',  label: '75cm (중간 상회전)' },
-      { z: CONFIG.Z_100, color: 'rgba(248, 113, 113, 0.72)', textColor: 'rgba(248, 113, 113, 0.98)', label: '100cm (파워 상회전)' }
+      { z: CONFIG.Z_CLOSE,  color: 'rgba(56, 189, 248, 0.72)',  textColor: 'rgba(56, 189, 248, 0.98)',  label: '전진 (무회전/커트/루프)' },
+      { z: CONFIG.Z_HALF_MID,  color: 'rgba(251, 146, 60, 0.72)',  textColor: 'rgba(251, 146, 60, 0.98)',  label: '중전진 (중간 상회전)' },
+      { z: CONFIG.Z_MID, color: 'rgba(248, 113, 113, 0.72)', textColor: 'rgba(248, 113, 113, 0.98)', label: '중진 (파워 상회전)' }
     ];
 
     ctx.save();
@@ -367,7 +367,7 @@ export const Renderer = {
     const m = TORSO_MODEL;
 
     const refX      = isOpp ? m.oppRefX : m.refX;
-    const refZ      = isOpp ? CONFIG.OPP_Z_75 : (m.refZ ?? CONFIG.Z_75);
+    const refZ      = isOpp ? CONFIG.OPP_Z_HALF_MID : (m.refZ ?? CONFIG.Z_HALF_MID);
     const leanDir   = isOpp ? 1 : -1;
     const rightSign = isOpp ? -1 : 1; // 선수 기준 오른쪽 방향 (월드 X 부호)
     const sizeScale = isOpp ? m.oppScale : m.partnerScale;
@@ -637,7 +637,7 @@ export const Renderer = {
     ctx.fill();
 
     const p = Camera.project(b.x, b.z, b.y);
-    const maxBallScale = Camera.project(0, CONFIG.Z_45, 0).scale;
+    const maxBallScale = Camera.project(0, CONFIG.Z_CLOSE, 0).scale;
     const ballScale = Math.min(p.scale, maxBallScale);
 
     const trail = state.trail;

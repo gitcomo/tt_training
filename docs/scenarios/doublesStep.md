@@ -77,8 +77,8 @@ stateDiagram-v2
 
 | 액터 | 구간 | 위치 이동 규칙 | 라켓 준비점 (`dotPos`) |
 |---|---|---|---|
-| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_20` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
-| **파트너 (`partner`)** | `opp_to_near` (파트너 차례) | 바운스 전까지 타구 지점(`endX`, `zFullEnd`) 이동, `isBodyStepIn`이면 바운스 후 `Z_20` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 `0` |
+| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_CONTACT` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
+| **파트너 (`partner`)** | `opp_to_near` (파트너 차례) | 바운스 전까지 타구 지점(`endX`, `zFullEnd`) 이동, `isBodyStepIn`이면 바운스 후 `Z_CONTACT` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 `0` |
 | **파트너 (`partner`)** | `near_to_opp` (파트너 타구 후) | 0.15초 경과 후 0.35초간 왼쪽 대기 위치(`PARTNER_CLEAR_X/Z`)로 이탈 | 스윙 종료 후 `0` 복귀 |
 | **파트너 (`partner`)** | 내 차례 진행 중 | 왼쪽 대기 위치(`PARTNER_CLEAR_X/Z`) 유지 | `0` 유지 |
 
