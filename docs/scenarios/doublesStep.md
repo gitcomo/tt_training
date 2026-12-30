@@ -32,7 +32,7 @@ stateDiagram-v2
         OppToPartner --> PartnerToOpp : 파트너 타구 완료 (step1 -> step2)
         PartnerToOpp --> OppToMe : 상대 응수 완료 (step2 -> step3)
         OppToMe --> WaitInput : 내 타점 도착
-        WaitInput --> MeToOpp : 상향 / 하향 스윙 입력
+        WaitInput --> MeToOpp : 상향 / 플랫 / 하향 스윙 입력
         MeToOpp --> OppToPartner : 상대 응수 완료
     }
 
@@ -49,15 +49,17 @@ stateDiagram-v2
 
 ### 3-1. 내 스윙 응수 (`resolveReturnShot`)
 
-| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 하향 스윙 (`backspin`) |
-|---|---|---|
-| `noSpin` | `midTopspin` | `backspin_2` (50%) / `backspin_4` (50%) |
-| `shortBackspin` / `longBackspin` | `loopTopspin` | 동일 구질 유지 |
-| `backspin_2` | `midTopspin` | `longBackspin` |
-| `backspin_4` | `powerTopspin` | `backspin_2` |
-| `loopTopspin` | `midTopspin` | `backspin_4` |
-| `midTopspin` | `powerTopspin` | `longBackspin` |
-| `powerTopspin` | `midTopspin` | `longBackspin` |
+> 플랫 스윙(`flat`) 선택 시 엔진에서 `isBlock: true`로 처리됩니다.
+
+| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 플랫 스윙 (`flat`, 블록) | 하향 스윙 (`backspin`) |
+|---|---|---|---|
+| `noSpin` | `midTopspin` | `noSpin` | `backspin_2` (50%) / `backspin_4` (50%) |
+| `shortBackspin` / `longBackspin` | `loopTopspin` | `noSpin` | 동일 구질 유지 |
+| `backspin_2` | `midTopspin` | `noSpin` | `longBackspin` |
+| `backspin_4` | `powerTopspin` | `noSpin` | `backspin_2` |
+| `loopTopspin` | `midTopspin` | `midTopspin` | `backspin_4` |
+| `midTopspin` | `powerTopspin` | `noSpin` | `longBackspin` |
+| `powerTopspin` | `midTopspin` | `midTopspin` | `longBackspin` |
 
 ### 3-2. AI 응수 확률 (`resolveAiShot` — 상대·파트너 공통)
 

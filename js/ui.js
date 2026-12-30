@@ -2,6 +2,7 @@ import { SCENARIOS } from './scenarios/index.js';
 
 const DEFAULT_SWING_LABELS = {
   topspin: '상향 스윙',
+  flat: '플랫 스윙',
   backspin: '하향 스윙'
 };
 
@@ -9,6 +10,7 @@ export const UI = {
   el: {
     canvas:         document.getElementById('court'),
     btnTopspin:     document.getElementById('btnTopspin'),
+    btnFlat:        document.getElementById('btnFlat'),
     btnBackspin:    document.getElementById('btnBackspin'),
     btnReplay:      document.getElementById('btnReplay'),
     turnBadge:      document.getElementById('turnBadge'),
@@ -39,6 +41,7 @@ export const UI = {
 
     // 1. 스윙 버튼 라벨 (미지정 시 기본 라벨로 복원)
     this.el.btnTopspin.textContent = labels.topspin ?? DEFAULT_SWING_LABELS.topspin;
+    this.el.btnFlat.textContent = labels.flat ?? DEFAULT_SWING_LABELS.flat;
     this.el.btnBackspin.textContent = labels.backspin ?? DEFAULT_SWING_LABELS.backspin;
 
     // 2. 기본 옵션 (명시된 항목만 덮어써서 사용자 설정 보존)
@@ -63,6 +66,7 @@ export const UI = {
 
   syncWaiting(isWaiting) {
     this.el.btnTopspin.classList.toggle('pulse', isWaiting);
+    this.el.btnFlat.classList.toggle('pulse', isWaiting);
     this.el.btnBackspin.classList.toggle('pulse', isWaiting);
   },
 
@@ -101,6 +105,10 @@ export const UI = {
     this.el.btnTopspin.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       onAction('SWING_TOPSPIN');
+    });
+    this.el.btnFlat.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      onAction('SWING_FLAT');
     });
     this.el.btnBackspin.addEventListener('pointerdown', (e) => {
       e.preventDefault();

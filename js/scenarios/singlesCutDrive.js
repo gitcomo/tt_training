@@ -25,8 +25,13 @@ export const singlesCutDrive = {
     };
   },
 
+
   resolveReturnShot(incomingShotKey, swingType) {
     const incomingType = SHOTS[incomingShotKey].type;
+
+    if (swingType === 'flat') {
+      return incomingType === 'topspin' ? 'midTopspin' : 'noSpin';
+    }
 
     if (swingType === 'topspin') {
       // 낮은 하회전 → 루프 드라이브로 선제 (1단계)
@@ -280,9 +285,9 @@ export const singlesCutDrive = {
 
     if (s.direction === 'near_to_opp') {
       return {
-        turnText: `${phaseTag} 내 타구 → 상대`,
+        turnText: `${phaseTag} ${s.isBlock ? '내 블록' : '내 타구'} → 상대`,
         turnClass: 'badge ' + s.sh.type,
-        shotText: s.sh.name,
+        shotText: (s.isBlock ? '블록: ' : '') + s.sh.name,
         shotClass: 'badge ' + s.sh.type
       };
     }

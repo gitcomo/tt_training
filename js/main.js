@@ -13,6 +13,9 @@ const input = createInputManager({
       case 'SWING_TOPSPIN':
         engine.executeMySwing('topspin');
         break;
+      case 'SWING_FLAT':
+        engine.executeMySwing('flat');
+        break;        
       case 'SWING_BACKSPIN':
         engine.executeMySwing('backspin');
         break;

@@ -11,7 +11,7 @@ stateDiagram-v2
     state "진행 중 (playing: true)" as Active {
         Rallying --> Rallying : tick() (elapsed 증가, 타구음, 궤적, preSwing)
         Rallying --> WaitingInput : advanceRally() → setWaitingForInput(true)
-        WaitingInput --> Rallying : executeMySwing() (SWING_TOPSPIN / SWING_BACKSPIN) → startSegment()
+        WaitingInput --> Rallying : executeMySwing() (SWING_TOPSPIN / SWING_FLAT / SWING_BACKSPIN) → startSegment()
         Rallying --> Rallying : advanceRally() → 다음 startSegment()
     }
 

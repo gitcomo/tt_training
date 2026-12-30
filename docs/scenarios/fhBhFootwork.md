@@ -58,12 +58,14 @@ stateDiagram-v2
 
 ### 3-1. 내 스윙 응수 (`resolveReturnShot`)
 
-| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 하향 스윙 (`backspin`) |
-|---|---|---|
-| `midTopspin` | `powerTopspin` (45%) / `midTopspin` (55%) | `longBackspin` |
-| `powerTopspin` / `loopTopspin` | `midTopspin` | `longBackspin` |
-| 하회전 (`backspin`) | `loopTopspin` | `longBackspin` (50%) / `shortBackspin` (50%) |
-| 무회전 (`noSpin`) | `midTopspin` | `longBackspin` (50%) / `shortBackspin` (50%) |
+> 플랫 스윙(`flat`) 선택 시 엔진에서 `isBlock: true`로 처리됩니다.
+
+| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 플랫 스윙 (`flat`, 블록) | 하향 스윙 (`backspin`) |
+|---|---|---|---|
+| `midTopspin` | `powerTopspin` (45%) / `midTopspin` (55%) | `midTopspin` | `longBackspin` |
+| `powerTopspin` / `loopTopspin` | `midTopspin` | `midTopspin` | `longBackspin` |
+| 하회전 (`backspin`) | `loopTopspin` | `noSpin` | `longBackspin` (50%) / `shortBackspin` (50%) |
+| 무회전 (`noSpin`) | `midTopspin` | `noSpin` | `longBackspin` (50%) / `shortBackspin` (50%) |
 
 ### 3-2. AI 응수 확률 (`resolveAiShot` — 상대 전용)
 

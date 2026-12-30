@@ -58,6 +58,7 @@ export const myScenario = {
   ui: {
     swingLabels: {
       topspin: '상향 스윙',   // (선택) 상향 버튼 텍스트
+      flat: '플랫 스윙',      // (선택) 플랫 버튼 텍스트
       backspin: '하향 스윙'   // (선택) 하향 버튼 텍스트
     },
     defaultOptions: {
@@ -69,7 +70,7 @@ export const myScenario = {
   },
 
   initScenarioData() {},                     // engine.state.scenarioData 초기값 반환
-  resolveReturnShot(incomingShotKey, swingType) {}, // 내 스윙('topspin'|'backspin') → 반환 shotKey
+  resolveReturnShot(incomingShotKey, swingType) {}, // 내 스윙('topspin'|'flat'|'backspin') → 반환 shotKey
   resolveAiShot(incomingShotKey) {},         // AI 응수 → { shotKey, isBlock }
   startNewRally(engine) {},                  // 랠리 시작 세그먼트 생성
   onSegmentCreated(engine, seg, fixedOpts) {}, // (선택) 리플레이 스냅샷·전술 상태 갱신
@@ -96,6 +97,7 @@ export const myScenario = {
   ```
 * **도메인 액션 (`DomainAction`):**
   * `'SWING_TOPSPIN'` → `engine.executeMySwing('topspin')`
+  * `'SWING_FLAT'` → `engine.executeMySwing('flat')`
   * `'SWING_BACKSPIN'` → `engine.executeMySwing('backspin')`
   * `'REPLAY'` → `engine.replay()`
   * `'TOGGLE_PLAY'` → `engine.togglePlay()`

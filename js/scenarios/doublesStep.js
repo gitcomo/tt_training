@@ -14,6 +14,13 @@ export const doublesStep = {
   resolveReturnShot(incomingShotKey, swingType) {
     const incomingType = SHOTS[incomingShotKey].type;
 
+    if (swingType === 'flat') {
+      if (incomingShotKey === 'powerTopspin' || incomingShotKey === 'loopTopspin') {
+        return 'midTopspin';
+      }
+      return 'noSpin';
+    }
+
     if (incomingShotKey === 'noSpin') {
       if (swingType === 'topspin') return 'midTopspin';
       return Math.random() < 0.5 ? 'backspin_2' : 'backspin_4';
@@ -366,7 +373,7 @@ export const doublesStep = {
     if (s.direction === 'near_to_opp') {
       return {
         turnText: s.hitter === 'me'
-          ? '내 타구 → 상대'
+          ? (s.isBlock ? '내 블록 → 상대' : '내 타구 → 상대')
           : (s.isBlock ? '파트너 블록 → 상대' : '파트너 타구 → 상대'),
         turnClass: 'badge ' + s.sh.type,
         shotText: (s.isBlock ? '블록: ' : '') + s.sh.name,

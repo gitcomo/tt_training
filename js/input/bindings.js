@@ -3,11 +3,11 @@
 // @typedef {'LEFT' | 'RIGHT' | 'SUB_1' | 'SUB_2' | 'SUB_3'} LogicalButton
 
 /**
- * @typedef {'TOPSPIN' | 'FLAT' | 'PUSH' | 'REPLAY'} LogicalButton
+ * @typedef {'TOPSPIN' | 'FLAT' | 'PUSH' | 'REPLAY' | 'RESTART'} LogicalButton
  * @typedef {'down' | 'up'} InputPhase
  * @typedef {'gamepad' | 'keyboard' | 'ui'} InputSourceType
  * @typedef {'press' | 'release' | 'longpress' | 'doubletap'} GestureType
- * @typedef {'SWING_TOPSPIN' | 'SWING_BACKSPIN' | 'REPLAY' | 'TOGGLE_PLAY' | 'RESTART'} DomainAction
+ * @typedef {'SWING_TOPSPIN' | 'SWING_FLAT' | 'SWING_BACKSPIN' | 'REPLAY' | 'TOGGLE_PLAY' | 'RESTART'} DomainAction
  *
  * @typedef {{ readonly kind: 'button', readonly index: number }} PhysicalButton
  * @typedef {{ readonly kind: 'axis', readonly index: number, readonly dir: -1 | 1, readonly threshold: number }} PhysicalAxis
@@ -49,6 +49,8 @@ export const PAD_INPUT = Object.freeze({
   TRG_RIGHT1:   btn(5),
   TRG_LEFT2:    btn(6),
   TRG_RIGHT2:   btn(7),
+  MINUS:      btn(8),
+  PLUS:     btn(9),
   DPAD_LEFT:  axis(0, -1),
   DPAD_RIGHT: axis(0, 1),
   DPAD_UP:  axis(1, -1),
@@ -80,6 +82,7 @@ export const LOGICAL_BTN = Object.freeze(
     FLAT: 'FLAT',
     PUSH: 'PUSH',
     REPLAY: 'REPLAY',
+    RESTART: 'RESTART',
   })
 );
 
@@ -99,6 +102,7 @@ export const GAMEPAD_BINDINGS = Object.freeze([
   { physical: PAD_INPUT.Y, logical: LOGICAL_BTN.FLAT },
   { physical: PAD_INPUT.DPAD_LEFT, logical: LOGICAL_BTN.PUSH },
   { physical: PAD_INPUT.B, logical: LOGICAL_BTN.REPLAY },
+  { physical: PAD_INPUT.MINUS, logical: LOGICAL_BTN.RESTART },
 ]);
 
 /**
@@ -107,6 +111,8 @@ export const GAMEPAD_BINDINGS = Object.freeze([
  */
 export const ACTION_BINDINGS = {
   [`${LOGICAL_BTN.TOPSPIN}:press`]:  'SWING_TOPSPIN',
+  [`${LOGICAL_BTN.FLAT}:press`]: 'SWING_FLAT',
   [`${LOGICAL_BTN.PUSH}:press`]: 'SWING_BACKSPIN',
   [`${LOGICAL_BTN.REPLAY}:press`]: 'REPLAY',
+  [`${LOGICAL_BTN.RESTART}:press`]: 'RESTART',
 };

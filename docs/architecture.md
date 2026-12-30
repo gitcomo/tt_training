@@ -82,7 +82,8 @@ flowchart TD
 
 | 파일 | 역할 | 주요 Export / 구성 |
 |---|---|---|
-| `index.html` | DOM 뼈대, PWA 메타태그 | `#court`, `#btnTopspin`, `#btnBackspin`, `#btnReplay`, `#turnBadge`, `#shotBadge`, `#toggleBtn`, `#speedSelect`, `#blindCheck`, `#guideCheck`, `#soundCheck`, `#scenarioSelect` |
+
+| `index.html` | DOM 뼈대, PWA 메타태그 | `#court`, `#btnTopspin`, `#btnFlat`, `#btnBackspin`, `#btnReplay`, `#turnBadge`, `#shotBadge`, `#toggleBtn`, `#speedSelect`, `#blindCheck`, `#guideCheck`, `#soundCheck`, `#scenarioSelect` |
 | `style.css` | 다크 테마 레이아웃·버튼 스타일 | `.wrap`(max 440px), `canvas`(5:8), `.swing-btn.pulse`, `.scenario-bar` |
 | `sw.js` | 오프라인 PWA 캐시 | `CACHE_NAME`(`tt-sim-cache-v4`), `ASSETS` 프리캐시(`js/input/*.js` 포함), Network-First fetch |
 | `js/main.js` | 앱 진입점·모듈 조립 | `UI`, `InputManager`, `SimulationEngine` 초기화 및 도메인 액션 라우팅, Service Worker 등록 |

@@ -239,14 +239,16 @@ export class SimulationEngine {
     if (!this.state.seg || !this.state.waitingForInput) return;
     const s = this.state.seg;
     const nextKey = this.scenario.resolveReturnShot(s.shotKey, swingType);
+    const isBlock = swingType === 'flat';
+    const dur = isBlock ? 0.28 : 0.34;
     this.state.pendingSwingAnim = {
       who: 'me',
-      type: SHOTS[nextKey].swing,
-      color: ShotUtils.getSwingColor(nextKey),
-      timer: 0.34, dur: 0.34
+      type: isBlock ? 'block' : SHOTS[nextKey].swing,
+      color: ShotUtils.getSwingColor(nextKey, isBlock),
+      timer: dur, dur
     };
     this.setWaitingForInput(false);
-    this.startSegment('near_to_opp', nextKey, 'me', s.endX, s.zEnd, false, null, s.endY);
+    this.startSegment('near_to_opp', nextKey, 'me', s.endX, s.zEnd, isBlock, null, s.endY);
   }
 
   replay() {
