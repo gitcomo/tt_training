@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'tt-sim-cache-';
-const CACHE_NAME = `${CACHE_PREFIX}v5`; // 코드 수정 후 재배포 시 숫자 증가
+const CACHE_NAME = `${CACHE_PREFIX}v6`; // 코드 수정 후 재배포 시 숫자 증가
 
 // 1개라도 빠지면 앱이 깨지는 필수 파일 (실패 시 설치 중단 -> 기존 정상 캐시 보호)
 const CORE_ASSETS = [
