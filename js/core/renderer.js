@@ -1,6 +1,24 @@
 import { CONFIG, Camera } from './config.js';
 import { ShotUtils } from './shots.js';
 
+// 성인 실측 비례 기반 3D 상체 모델 (모듈 내부 전용)
+const TORSO_MODEL = {
+  waistW: 0.34,       // 기준 허리·골반 폭
+  neckW: 0.21,        // 기준 목·승모근 상단 라인
+  torsoLen: 0.48,     // 기준 상체 길이
+  leanDeg: 42,        // 전경각 유지
+  headRadius: 0.10,   // 기준 머리 반지름
+  headOffset: 0.135,  // 기준 목~머리 중심 거리
+  partnerScale: 1.30, // 파트너 크기 배율 (어깨·유니폼 볼륨 및 근거리 비중 반영)
+  oppScale: 1.35,     // 상대방 크기 배율 (테이블 폭의 약 1/3 수준)
+  refX: -0.36,        // 파트너 시야각 기준 X
+  oppRefX: -0.5,      // 상대방 시야각 기준 X (테이블 왼쪽 끝)
+  refZ: null          // null이면 CONFIG.Z_75 사용
+};
+
+// who('partner' | 'opp')별 투영 프로필 캐시 (모듈 내부 전용)
+const torsoProfiles = {};
+
 export const Renderer = {
   drawRoomBackground(ctx) {
     const horizonY = 42;
@@ -257,7 +275,7 @@ export const Renderer = {
     ctx.restore();
   },
 
-drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
+  drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1, prof = null) {
     const t = Math.min(1, Math.max(0, k));
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
@@ -281,29 +299,45 @@ drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
     }
 
     if (swingType === 'backspin') {
-      const sx = (isBackhand ? 0 : 58) * sc;
-      const sy0 = -25 * sc;             // FH·BH 동일 시작 높이
-      const sy1 = (-25 + 30 * t) * sc;  // FH·BH 동일 하강 궤적
+      // 포핸드는 3D 투영된 backspinFH.p0 -> p2 직선 보간, 백핸드는 기존 유지
+      let x0, y0, x1, y1;
+      if (!isBackhand && prof?.backspinFH) {
+        const { p0, p2 } = prof.backspinFH;
+        x0 = p0.x * sc;
+        y0 = p0.y * sc;
+        x1 = (p0.x + (p2.x - p0.x) * t) * sc;
+        y1 = (p0.y + (p2.y - p0.y) * t) * sc;
+      } else {
+        x0 = (isBackhand ? 0 : 58) * sc;
+        y0 = -25 * sc;
+        x1 = x0;
+        y1 = y0 + 30 * t * sc;
+      }
 
       ctx.lineWidth = 4.5 * sc;
       ctx.beginPath();
-      ctx.moveTo(sx, sy0);
-      ctx.lineTo(sx, sy1);
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
       ctx.stroke();
 
-      const rot = 0.35 + 0.15 * t;      // FH·BH 동일 기울기 (타원 수직 폭 일치)
+      const rot = 0.35 + 0.15 * t;
       const lightFactor = (0.75 + 0.25 * t) * lightSign; // 상대방: 밝음 / 파트너: 어두움
-      this.drawRacketFace(ctx, sx, sy1, 13 * sc, 7.5 * sc, rot, color, lightFactor);
+      this.drawRacketFace(ctx, x1, y1, 13 * sc, 7.5 * sc, rot, color, lightFactor);
       return;
     }
 
-    // 탑스핀 스윙: FH·BH의 모든 Y좌표·타원 크기·회전각을 신체 하한선(y = 0) 기준으로 통일
-    const p0x = (isBackhand ? -24 : 66) * sc;
-    const p0y = 0;
-    const p1x = (isBackhand ? -12 : 78) * sc;
-    const p1y = -42 * sc;
-    const p2x = (isBackhand ?  26 : 44) * sc;
-    const p2y = -64 * sc;
+    // 상향(탑스핀) 스윙: 포핸드는 3D 투영된 prof.topspinFH 사용, 백핸드는 기존 유지
+    let p0x, p0y, p1x, p1y, p2x, p2y;
+    if (!isBackhand && prof?.topspinFH) {
+      const { p0, p1, p2 } = prof.topspinFH;
+      p0x = p0.x * sc; p0y = p0.y * sc;
+      p1x = p1.x * sc; p1y = p1.y * sc;
+      p2x = p2.x * sc; p2y = p2.y * sc;
+    } else {
+      p0x = -24 * sc; p0y = 0;
+      p1x = -12 * sc; p1y = -42 * sc;
+      p2x =  26 * sc; p2y = -64 * sc;
+    }
 
     const q1x = p0x + (p1x - p0x) * t;
     const q1y = p0y + (p1y - p0y) * t;
@@ -325,6 +359,124 @@ drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
     this.drawRacketFace(ctx, rx, ry, rRx, rRy, racketRot, color, lightFactor);
   },
 
+  // who: 'partner' | 'opp' 별로 대표 카메라 시야각 기준 3D 상체 및 스윙 투영 (최초 1회 캐싱)
+  getTorsoProfile(who = 'partner') {
+    if (torsoProfiles[who]) return torsoProfiles[who];
+
+    const isOpp = who === 'opp';
+    const m = TORSO_MODEL;
+
+    const refX      = isOpp ? m.oppRefX : m.refX;
+    const refZ      = isOpp ? CONFIG.OPP_Z_75 : (m.refZ ?? CONFIG.Z_75);
+    const leanDir   = isOpp ? 1 : -1;
+    const rightSign = isOpp ? -1 : 1; // 선수 기준 오른쪽 방향 (월드 X 부호)
+    const sizeScale = isOpp ? m.oppScale : m.partnerScale;
+    const mToY      = (meter) => (meter / CONFIG.NET_H_M) * CONFIG.NET_H;
+
+    const pBase    = Camera.project(refX, refZ, 0);
+    const pHeadRef = Camera.project(refX, refZ, mToY(CONFIG.UPPER_BODY_H_M));
+    const pLineL   = Camera.project(-0.54, refZ, 0);
+    const pLineR   = Camera.project( 0.54, refZ, 0);
+
+    const refAngle = Math.atan2(pLineR.y - pLineL.y, pLineR.x - pLineL.x);
+    const refSc    = Math.max(18, pBase.y - pHeadRef.y) / 92;
+    const cosA     = Math.cos(refAngle);
+    const sinA     = Math.sin(refAngle);
+
+    // drawUpperBody의 mirrorX(scale(-1, 1))와 상쇄되도록 opp는 x 부호 반전 저장
+    const xSign = isOpp ? -1 : 1;
+    const toLocal = (wx, wz, wyM) => {
+      const p = Camera.project(wx, wz, mToY(wyM));
+      const dx = p.x - pBase.x;
+      const dy = p.y - pBase.y;
+      return {
+        x: (( dx * cosA + dy * sinA) / refSc) * xSign,
+        y: ( -dx * sinA + dy * cosA) / refSc
+      };
+    };
+
+    const rad        = (m.leanDeg * Math.PI) / 180;
+    const halfWaistX = (m.waistW * sizeScale * 0.5) / CONFIG.TABLE_W_M;
+    const waistW_X   = halfWaistX * 2;
+    const neckLenM   = m.neckW * sizeScale;
+    const halfNeckX  = (neckLenM * 0.5) / CONFIG.TABLE_W_M;
+    const torsoLen   = m.torsoLen   * sizeScale;
+    const headOffset = m.headOffset * sizeScale;
+    const headRadius = m.headRadius * sizeScale;
+
+    // 목라인 3D 위치 (파트너: -z, 상대방: +z축으로 순수 숙임)
+    const neckZ = refZ + leanDir * (torsoLen * Math.sin(rad)) / CONFIG.TABLE_L_M;
+    const neckY = torsoLen * Math.cos(rad);
+
+    // 대칭 사다리꼴 4꼭짓점 투영
+    const bl = toLocal(refX - halfWaistX, refZ,  0);
+    const br = toLocal(refX + halfWaistX, refZ,  0);
+    const tl = toLocal(refX - halfNeckX,  neckZ, neckY);
+    const tr = toLocal(refX + halfNeckX,  neckZ, neckY);
+
+    // 머리 중심 및 반지름 투영
+    const headRad = isOpp ? rad : rad * 0.6;
+    const headZ   = neckZ + leanDir * (headOffset * Math.sin(headRad)) / CONFIG.TABLE_L_M;
+    const headY   = neckY + headOffset * Math.cos(headRad) * (isOpp ? 0.75 : 1);
+    const headC   = toLocal(refX, headZ, headY);
+    const headTop = toLocal(refX, headZ, headY + headRadius);
+    const headR   = Math.hypot(headTop.x - headC.x, headTop.y - headC.y);
+
+    // 1) 기본자세 라켓: x = 허리 오른쪽 끝, y = 목·허리 중간, z = 목라인
+    const readyX = refX + rightSign * halfWaistX;
+    const readyY = neckY * 0.5;
+    const readyZ = neckZ;
+    const readyRacket = toLocal(readyX, readyZ, readyY);
+
+    // 2) 상향 스윙(포핸드) 3D 궤적
+    // 백스윙: x = 허리 오른쪽 끝 + 허리폭 1/3, y = 허리라인(0), z = 허리라인(refZ)
+    const bsX = refX + rightSign * (halfWaistX + waistW_X / 3);
+    const bsZ = refZ;
+    const bsY = 0;
+
+    // 포워드 스윙 끝점: x = 목라인 중간(refX), y = 목라인, z = 목라인 + 목라인 폭
+    const fsX = refX;
+    const fsZ = neckZ + leanDir * (neckLenM / CONFIG.TABLE_L_M);
+    const fsY = neckY;
+
+    // 타격점(호선의 중간점): 직선 중점에서 오른쪽 바깥으로 볼록하게 휘어짐 (계수 0.55로 곡률 조절 가능)
+    const arcBulgeX = rightSign * (halfWaistX * 0.55);
+    const hitX = (bsX + fsX) * 0.5 + arcBulgeX;
+    const hitZ = (bsZ + fsZ) * 0.5;
+    const hitY = (bsY + fsY) * 0.5;
+
+    const p0  = toLocal(bsX,  bsZ,  bsY);
+    const p2  = toLocal(fsX,  fsZ,  fsY);
+    const hit = toLocal(hitX, hitZ, hitY);
+    // 2차 베지어 곡선에서 t = 0.5일 때 정확히 hit를 통과하도록 제어점(p1) 역산
+    const p1  = {
+      x: 2 * hit.x - 0.5 * (p0.x + p2.x),
+      y: 2 * hit.y - 0.5 * (p0.y + p2.y)
+    };
+
+    const topspinFH = { p0, p1, p2, hit };
+
+    // 3) 하향 스윙(포핸드) 3D 궤적
+    // 백스윙: x = 준비자세 + 허리폭 1/4, y = 준비자세 - 상체 길이 1/6, z = 목라인과 허리라인 중간
+    const bsDownX = readyX + rightSign * (waistW_X / 4);
+    const bsDownY = readyY - torsoLen / 6;
+    const bsDownZ = (neckZ + refZ) * 0.5;
+
+    // 포워드 스윙 끝점: x = 백스윙과 동일, y = 허리라인 + 라켓 폭(약 15cm), z = 백스윙 + 목라인 폭
+    const racketW = 0.15 * sizeScale;
+    const fsDownX = bsDownX;
+    const fsDownY = racketW;
+    const fsDownZ = bsDownZ + leanDir * (neckLenM / CONFIG.TABLE_L_M);
+
+    const backspinFH = {
+      p0: toLocal(bsDownX, bsDownZ, bsDownY),
+      p2: toLocal(fsDownX, fsDownZ, fsDownY)
+    };
+
+    torsoProfiles[who] = { bl, br, tl, tr, headC, headR, readyRacket, topspinFH, backspinFH };
+    return torsoProfiles[who];
+  },
+
   drawUpperBody(ctx, actor, style, swingAnim) {
     const mToY = (m) => (m / CONFIG.NET_H_M) * CONFIG.NET_H;
 
@@ -338,16 +490,8 @@ drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
     const bodyH = Math.max(18, pBase.y - pHeadTop.y);
     const sc    = bodyH / 92;
 
-    // 스케치 비율 (pBase 원점 기준 2D 로컬 좌표, mirrorX로 상대방 거울 반전)
-    const baseL = -46 * sc;
-    const baseR =  28 * sc;
-    const topL  =  -4 * sc;
-    const topR  =  32 * sc;
-    const topY  = -60 * sc;
-
-    const headX =  33 * sc;
-    const headY = -70 * sc;
-    const headR = Math.max(5, 20 * sc);
+    const prof  = this.getTorsoProfile(style.who);
+    const headR = Math.max(5, prof.headR * sc);
 
     // 백핸드 판별: 파트너는 왼쪽 1/3 지점(-1/6) 미만, 상대방은 거울 대칭(+1/6) 초과
     const isOpp = style.who === 'opp';
@@ -363,24 +507,25 @@ drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
     const isBackhandActive = isBackhand && (isSwinging || Math.abs(dp) > 0.05);
     const rubberColor = (isOpp !== isBackhandActive) ? '#9ca3af' : '#e11d48';
 
-    // 포핸드(라켓 우측 -60*sc) <-> 백핸드(몸 중심 0) 타점 오프셋을 경계 부근에서 부드럽게 보간
+    // 포핸드(3D 타격점 기준) <-> 백핸드(몸 중심 0) 타점 오프셋 보간
     const sideX = isOpp ? -actor.x : actor.x;
     const fhBlend = Math.max(0, Math.min(1, (sideX - (-0.22)) / 0.10));
+    const fhOffsetX = prof.topspinFH.hit.x;
 
     ctx.save();
     ctx.globalAlpha = style.alpha;
     ctx.translate(pBase.x, pBase.y);
     ctx.rotate(lineAngle); // 신체 하한선(y = 0)을 거리 라인과 수평 정렬
     if (style.mirrorX) ctx.scale(-1, 1);
-    ctx.translate(-60 * sc * fhBlend, 0);
+    ctx.translate(-fhOffsetX * sc * fhBlend, 0);
 
-    // 바닥 기준선 (파트너)
+    // 바닥 기준선 (파트너 허리라인)
     if (style.showBaseLine) {
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(baseL, 0);
-      ctx.lineTo(baseR, 0);
+      ctx.moveTo(prof.bl.x * sc, prof.bl.y * sc);
+      ctx.lineTo(prof.br.x * sc, prof.br.y * sc);
       ctx.stroke();
     }
 
@@ -389,7 +534,7 @@ drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
       ctx.strokeStyle = style.strokeColor;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+      ctx.arc(prof.headC.x * sc, prof.headC.y * sc, headR, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     };
@@ -397,16 +542,16 @@ drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
     // 파트너(뒷모습): 머리를 먼저 그려 상체 뒤쪽에 걸치게 유지
     if (!isOpp) drawHead();
 
-    // 기울어진 비대칭 사다리꼴 상체
+    // 3D 투영된 비대칭 사다리꼴 상체
     ctx.fillStyle = style.torsoFill;
     ctx.strokeStyle = style.strokeColor;
     ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(baseL, 0);
-    ctx.lineTo(topL, topY);
-    ctx.lineTo(topR, topY);
-    ctx.lineTo(baseR, 0);
+    ctx.moveTo(prof.bl.x * sc, prof.bl.y * sc);
+    ctx.lineTo(prof.tl.x * sc, prof.tl.y * sc);
+    ctx.lineTo(prof.tr.x * sc, prof.tr.y * sc);
+    ctx.lineTo(prof.br.x * sc, prof.br.y * sc);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -414,31 +559,38 @@ drawSwingArc(ctx, sc, swingType, color, k, isBackhand = false, lightSign = 1) {
     // 상대방(앞모습): 머리를 나중에 그려 상체 위쪽에 오도록 처리
     if (isOpp) drawHead();
 
-    // 라켓 / 스윙 애니메이션 (파트너도 스윙 시 투명해지지 않도록 공통 적용)
+    // 라켓 / 스윙 애니메이션
     ctx.globalAlpha = Math.min(1, style.alpha + 0.3);
 
     if (isSwinging) {
       const k = 1 - (swingAnim.timer / (swingAnim.dur || 0.36));
-      this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k, isBackhand, lightSign);
+      this.drawSwingArc(ctx, sc, swingAnim.type, rubberColor, k, isBackhand, lightSign, prof);
     } else {
+      const rx0 = prof.readyRacket.x;
+      const ry0 = prof.readyRacket.y;
       let racketX, racketY, rRx, rRy, rRot, lightFactor;
+
       if (dp >= 0) {
-        // 기본 준비 자세(48, -30) -> 상향 백스윙: FH(66, 0) / BH(-24, 0)
-        racketX = (48 + (isBackhand ? -72 : 18) * dp) * sc;
-        racketY = (-30 + 30 * dp) * sc;
+        // 준비 자세(rx0, ry0) -> 상향 백스윙 끝점: FH(3D 투영 p0) / BH(-24, 0)
+        const tx = isBackhand ? -24 : prof.topspinFH.p0.x;
+        const ty = isBackhand ?   0 : prof.topspinFH.p0.y;
+        racketX = (rx0 + (tx - rx0) * dp) * sc;
+        racketY = (ry0 + (ty - ry0) * dp) * sc;
         rRx     = (10 + 5 * dp) * sc;
         rRy     = (10 - 2 * dp) * sc;
         rRot    = 0.1 * dp;
-        lightFactor = -0.85 * dp * lightSign; // 상대방: 어두움 / 파트너: 밝음
+        lightFactor = -0.85 * dp * lightSign;
       } else {
-        // 기본 준비 자세(48, -30) -> 하향 백스윙: FH(58, -25) / BH(0, -25)
-        const u = -dp;
-        racketX = (48 + (isBackhand ? -48 : 10) * u) * sc;
-        racketY = (-30 + 5 * u) * sc;
+        // 준비 자세(rx0, ry0) -> 하향 백스윙 끝점: FH(3D 투영 backspinFH.p0) / BH(0, -25)
+        const u  = -dp;
+        const tx = isBackhand ?   0 : prof.backspinFH.p0.x;
+        const ty = isBackhand ? -25 : prof.backspinFH.p0.y;
+        racketX = (rx0 + (tx - rx0) * u) * sc;
+        racketY = (ry0 + (ty - ry0) * u) * sc;
         rRx     = (10 + 3 * u) * sc;
         rRy     = (10 - 2.5 * u) * sc;
         rRot    = 0.35 * u;
-        lightFactor = 0.85 * u * lightSign; // 상대방: 밝음 / 파트너: 어두움
+        lightFactor = 0.85 * u * lightSign;
       }
 
       this.drawRacketFace(ctx, racketX, racketY, rRx, rRy, rRot, rubberColor, lightFactor);

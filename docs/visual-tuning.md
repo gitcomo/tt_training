@@ -57,88 +57,62 @@ OLED 어두운 바닥 환경 기준으로 공·라켓·거리선의 대비를 �
 
 ---
 
-## 4. 상체 실루엣·투명도·FH/BH 전환·러버 색상
+## 4. 3D 상체 모델·실루엣·FH/BH 전환·러버 색상
 
-| 항목 | 함수 | 현재 값 | 메모 |
+상체·머리·포핸드 라켓 기준점은 성인 실측 비례(`TORSO_MODEL`)를 대표 카메라 시야각(`refX`, `oppRefX`)으로 최초 1회 3D 투영·캐싱(`getTorsoProfile`)해 재사용합니다.
+
+### 4-1. 스타일·스케일·타점 연동
+
+| 항목 | 함수 / 객체 | 현재 값 | 메모 |
 | :--- | :--- | :--- | :--- |
-| 상대방 스타일 (`opp`) | `renderFrame` | `alpha: 1.0`, `mirrorX: true`, `showBaseLine: false`, 상체 `#334155`, 머리 `#475569`, 선 `#94a3b8` | - |
-| 파트너 스타일 (`partner`) | `renderFrame` | `alpha: 0.48`, `mirrorX: false`, `showBaseLine: true`, 상체 `#1e293b`, 머리 `#334155`, 선 `#94a3b8` | 바닥 기준선 `rgba(226, 232, 240, 0.9)` (`2`) |
+| 상대방 스타일 (`opp`) | `renderFrame` | `alpha: 1.0`, `mirrorX: true`, `showBaseLine: false`, 상체 `#334155`, 머리 `#475569`, 선 `#94a3b8` | 앞모습: 사다리꼴 먼저 그린 뒤 머리를 위에 그림 |
+| 파트너 스타일 (`partner`) | `renderFrame` | `alpha: 0.48`, `mirrorX: false`, `showBaseLine: true`, 상체 `#1e293b`, 머리 `#334155`, 선 `#94a3b8` | 뒷모습: 머리를 먼저 그려 상체 뒤쪽에 걸침, 바닥 기준선 `rgba(226, 232, 240, 0.9)` (`2`) |
 | 라켓 불투명도 보정 | `drawUpperBody` | `Math.min(1, style.alpha + 0.3)` | 대기·백스윙·스윙 모두 동일 적용 (파트너 `0.78`) |
 | 상체 기준 스케일 | `drawUpperBody` | `bodyH = Math.max(18, pBase.y - pHeadTop.y)`, `sc = bodyH / 92` | `CONFIG.UPPER_BODY_H_M` 연동 |
-| 비대칭 사다리꼴 비율 | `drawUpperBody` | `baseL -46`, `baseR 28`, `topL -4`, `topR 32`, `topY -60` (`* sc`) | 선 두께 `1.6`, `lineJoin = 'round'` |
-| 머리 원 비율 | `drawUpperBody` | `headX 33 * sc`, `headY -70 * sc`, `headR = Math.max(5, 20 * sc)` | 사다리꼴 뒤쪽에 먼저 그림 |
+| 3D 상체 실측 비례 | `TORSO_MODEL` | `waistW: 0.34`, `neckW: 0.21`, `torsoLen: 0.48`, `leanDeg: 42`, `headRadius: 0.10`, `headOffset: 0.135` | 단위: m / deg, 선 두께 `1.6`, `lineJoin = 'round'` |
+| 상체 크기 배율·기준 시야각 | `TORSO_MODEL` | `partnerScale: 1.30`, `oppScale: 1.35`, `refX: -0.36`, `oppRefX: -0.5`, `refZ: null` | `refZ: null`이면 `CONFIG.Z_75` (`opp`는 `OPP_Z_75`) 사용 |
 | 백핸드 영역 판별 | `drawUpperBody` | `isOpp ? actor.x > 1/6 : actor.x < -1/6` | 왼쪽 1/3 경계 기준 (상대는 거울 대칭) |
-| FH↔BH 타점 보간 | `drawUpperBody` | `fhBlend = clamp((sideX - (-0.22)) / 0.10)`, 오프셋 `-60 * sc * fhBlend` | 경계 부근 급격한 이동 방지 |
+| FH↔BH 타점 보간 | `drawUpperBody` | `fhBlend = clamp((sideX - (-0.22)) / 0.10)`, 오프셋 `-prof.topspinFH.hit.x * sc * fhBlend` | 3D 상향 타격점(`hit.x`)과 자동 동기화 |
 | 러버 색상·반전 조건 | `drawUpperBody` | `#9ca3af`(회색) / `#e11d48`(빨강), `isBackhandActive = isBackhand && (isSwinging || Math.abs(dp) > 0.05)` | 대기(`dp === 0`)에서는 기본 러버색 유지 |
+
+### 4-2. 머리 위치 미세 조절 가이드 (`getTorsoProfile`)
+
+| 조절 항목 | 위치 / 현재 값 | 변경 시 효과 |
+| :--- | :--- | :--- |
+| 목~머리 전체 거리 | `TORSO_MODEL.headOffset: 0.135` | 줄이면 상체 쪽으로 바짝 붙고, 키우면 목에서 더 떨어짐 |
+| 파트너 머리 숙임 정도 | `headRad = isOpp ? rad : rad * 0.6` | `0.6`을 키울수록(예: `0.8 ~ 1.0`) 테이블 쪽(`-z`)으로 더 숙여지고 높이가 낮아짐 |
+| 상대방 머리 높이(겹침) | `headY`의 `(isOpp ? 0.75 : 1)` | `0.75`를 낮출수록(예: `0.4 ~ 0.5`) 머리가 내려와 상체와 더 겹침, `1.0`으로 올리면 위로 뜸 |
+| 머리 좌우 미세 이동 | `toLocal(refX, headZ, headY)` | `refX` 대신 `refX + 0.03`처럼 소폭 가감하면 좌우 치우침 보정 가능 |
+
+> **조절 팁**
+> - 머리가 전반적으로 너무 떠 보이거나 붙어 보이면 `headOffset`만 `0.01 ~ 0.02` 단위로 먼저 조절합니다.
+> - 파트너·상대방 중 한쪽만 안 맞을 때는 `headY`의 `0.75`나 `headRad`의 `0.6`만 건드리면 다른 쪽에 영향을 주지 않고 따로 맞출 수 있습니다.
 
 ---
 
 ## 5. 스윙 궤적·지속시간
 
-모든 좌표는 `sc`를 곱한 로컬 좌표 기준이며, `y = 0`이 신체 하한선(거리선 수평 정렬)입니다.
+포핸드(FH) 기본자세·상향·하향 스윙은 `getTorsoProfile`에서 **3D 신체 기준 좌표**로 투영한 값을 사용하며, 백핸드(BH)·블록은 `sc`를 곱한 로컬 좌표(`y = 0`이 신체 하한선)를 사용합니다.
+
+### 5-1. 3D 포핸드(FH) 라켓 위치 규칙 (`getTorsoProfile`)
+
+| 동작 / 포인트 | 프로필 키 | X (좌우) | Y (높이) | Z (전후) | 메모 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **기본자세 라켓** | `readyRacket` | 허리라인 오른쪽 끝 (`+halfWaistX`) | 목라인과 허리라인 중간 (`neckY * 0.5`) | 목라인 (`neckZ`) | 대기 자세(`dp = 0`) 기준점 |
+| **상향 백스윙** | `topspinFH.p0` | 허리 오른쪽 끝선 + 허리폭 `1/3` | 허리라인 (`0`) | 허리라인 (`refZ`) | `dp = +1` 끝점 및 탑스핀 시작점 |
+| **상향 포워드 스윙** | `topspinFH.p2` | 목라인 중간 (`refX`) | 목라인 (`neckY`) | 목라인 + 목라인 폭 (`neckLenM`) | 탑스핀 종료점 |
+| **상향 타격점** | `topspinFH.hit` | `p0`·`p2` 중점 + 바깥 볼록(`halfWaistX * 0.55`) | `p0`·`p2` 중점 | `p0`·`p2` 중점 | 호선의 중간점 (`t = 0.5` 통과하도록 `p1` 역산), FH 몸통 오프셋 기준 |
+| **하향 백스윙** | `backspinFH.p0` | 준비자세 + 허리폭 `1/4` | 준비자세 - 상체 길이 `1/6` | 목라인과 허리라인 중간 | `dp = -1` 끝점 및 백스핀 시작점 |
+| **하향 포워드 스윙** | `backspinFH.p2` | 백스윙과 동일 (`bsDownX`) | 허리라인 + 라켓 폭 (`10` / `racketW`) | 백스윙 + 목라인 폭 (`neckLenM`) | 백스핀 종료점 (`p0 → p2` 직선 보간) |
+
+### 5-2. 동작별 크기·회전·로컬(BH/블록) 좌표
 
 | 동작 | 함수 | 좌표 / 크기 / 회전 | 메모 |
 | :--- | :--- | :--- | :--- |
 | 스윙 기본 지속시간 | `drawUpperBody` | `swingAnim.dur \|\| 0.36` | `k = 1 - timer / dur` |
-| 준비 자세 | `drawUpperBody` | `(48, -30)`, 반경 `(10, 10)`, 회전 `0` | `dp = 0` 기준 |
-| 상향 백스윙 (`dp >= 0`) | `drawUpperBody` | `FH(66, 0)` / `BH(-24, 0)`, 반경 `(10+5*dp, 10-2*dp)`, 회전 `0.1*dp` | `dp = 1`일 때 `y = 0` |
-| 하향 백스윙 (`dp < 0`) | `drawUpperBody` | `FH(58, -25)` / `BH(0, -25)`, 반경 `(10+3*u, 10-2.5*u)`, 회전 `0.35*u` | `u = -dp` |
+| 준비 자세 | `drawUpperBody` | `prof.readyRacket`, 반경 `(10, 10)`, 회전 `0` | `dp = 0` 기준 |
+| 상향 백스윙 (`dp >= 0`) | `drawUpperBody` | `FH(prof.topspinFH.p0)` / `BH(-24, 0)`, 반경 `(10+5*dp, 10-2*dp)`, 회전 `0.1*dp` | `readyRacket`에서 선형 보간 |
+| 하향 백스윙 (`dp < 0`) | `drawUpperBody` | `FH(prof.backspinFH.p0)` / `BH(0, -25)`, 반경 `(10+3*u, 10-2.5*u)`, 회전 `0.35*u` | `u = -dp`, `readyRacket`에서 선형 보간 |
 | 블록 (`block`) | `drawSwingArc` | `startX: 0(BH) / 40(FH)`, `endX = startX + dirX * (12 + sin(t*π)*14)`, `by = -36`, 선 `4`, 타원 `(9, 12)`, 회전 `0.15*dirX` | `lightFactor = 0` |
-| 백스핀 (`backspin`) | `drawSwingArc` | `sx: 0(BH) / 58(FH)`, `sy0 = -25` → `sy1 = -25 + 30*t`, 선 `4.5`, 타원 `(13, 7.5)`, 회전 `0.35 + 0.15*t` | FH·BH 높이·기울기 통일 |
-| 탑스핀 (`topspin`) | `drawSwingArc` | `p0(-24\|66, 0)` → `p1(-12\|78, -42)` → `p2(26\|44, -64)`, 선 `4.5`, 타원 `(15-3*t, 8+2*t)`, 회전 `0.1 - 0.75*t` | 2차 베지어, FH·BH Y좌표 통일 |
-
----
-
-## 6. 공·그림자·잔상·바운스링
-
-| 요소 | 함수 | 현재 값 | 메모 |
-| :--- | :--- | :--- | :--- |
-| 바운스링 | `drawBounceRing` | 지속 `0.32s`, `rx = 0.018 + 0.055*k`, `rz = rx * (TABLE_W_M / TABLE_L_M)`, 선 `rgba(255,255,255,(1-k)*0.9)` (`2`), `steps = 18` | `age < 0` 또는 `> 0.32`이면 생략 |
-| 공 그림자 투명도 | `drawBall` | 테이블 위 `Math.max(0.14, 0.52 - b.y * 0.75)` / 밖 `Math.max(0.08, 0.28 - b.y * 0.45)` | - |
-| 공 그림자 크기 | `drawBall` | `shadowSize = Math.max(0.55, 1 - b.y * 0.75)`, 타원 `(8.0, 3.6) * sh.scale * shadowSize` | - |
-| 공 원근 상한 | `drawBall` | `maxBallScale = Camera.project(0, CONFIG.Z_45, 0).scale` | 45·75·100선 기준 크기 일관성 유지 |
-| 공 잔상 (`trail`) | `drawBall` | 투명도 `(i / len) * 0.55`, 두께 `(i / len) * 4.8` | 색상은 `trail[i].color` |
-| 공 본체·대기 강조 | `drawBall` | 반경 `9`(대기) / `7`(비행) `* ballScale`, 채우기 `#facc15`(대기) / `#f8fafc`(비행), 테두리 `b.color` (`2.4`) | `state.waitingForInput` 기준 |
-
----
-
-## 7. 오버레이 UI
-
-| 화면 | 함수 | 현재 값 |
-| :--- | :--- | :--- |
-| 시작 안내 카드 | `drawStartOverlay` | `300×108`, `r=16`, 배경 `rgba(13, 18, 24, 0.72)`, 테두리 `rgba(56, 189, 248, 0.75)` (`2`), 제목 `#f8fafc` (`bold 20px`), 안내 `#38bdf8` (`bold 15px`) |
-| 카운트다운 카드 | `drawCountdown` | `180×128`, `r=16`, 배경 `rgba(13, 18, 24, 0.72)`, 테두리 `rgba(250, 204, 21, 0.75)` (`2`), 숫자 `#facc15` (`bold 64px`), 보조 문구 `#cbd5e1` (`bold 16px`) |
-
----
-
-## 8. 외부 파일 연동 시각 파라미터 색인
-
-`renderer.js` 바깥에서 화면 체감에 영향을 주는 값들입니다.
-
-| 파일 | 관련 항목 | 역할 |
-| :--- | :--- | :--- |
-| `js/core/config.js` | `Camera.project`, `fovDeg`, `pos`, `target`, `Z_45` / `Z_75` / `Z_100`, `OPP_Z_*`, `W` / `H`, `NET_H` / `NET_H_M`, `TABLE_W_M` / `TABLE_L_M` / `TABLE_H_M`, `UPPER_BODY_H_M` | 시야각·원근·테이블·거리선 기준 좌표 |
-| `js/core/shots.js` | `SHOTS` 각 구질의 `color` | 공 테두리·잔상 색상 |
-| `index.html` | `<select id="speedSelect">` (`value="0.4" selected`) | 초기 배속 기본값 (`0.4x 슬로우`) |
-| `sw.js` | 캐시 대상 파일 목록·버전 | `renderer.js` 수정본 미반영 시 확인 |
-
----
-
-## 9. 건드리면 안 되는 시각 불변 규칙 (Do-Not-Break)
-
-* `renderFrame`의 **90° 회전 좌표계**(`translate(canvas.width, 0)` + `rotate(Math.PI / 2)`)를 전제로 모든 좌표가 계산됩니다.
-* `maxBallScale`은 `CONFIG.Z_45` 지점 스케일로 상한 고정해 공의 근접 과대 표시를 막고 45·75·100선 크기 일관성을 유지합니다.
-* `drawUpperBody`는 `lineAngle`로 신체 하한선(`y = 0`)을 거리선과 수평 정렬하므로, 스윙 Y좌표는 FH·BH 모두 `y = 0` 기준으로 맞춰야 높이가 일치합니다.
-* `drawUpperBody`의 라켓 불투명도(`Math.min(1, style.alpha + 0.3)`)는 `if (isSwinging)` 분기 **위**에 두어 파트너가 스윙 순간 갑자기 투명해지지 않도록 유지합니다.
-* `renderFrame`의 `b.z < 0.5` 기준 Z-order 분기(네트·파트너 앞/뒤 가림 처리)를 유지합니다.
-* 파트너와 상대의 라켓 조명 방향(`lightSign = isOpp ? 1 : -1`)은 그라데이션 방향까지 자동으로 맞추므로 `drawRacketFace` 내부 Y축 부호만 따로 뒤집지 않습니다.
-
----
-
-## 10. 변경 이력 및 체감 로그
-
-| 날짜 | 변경 상수 / 항목 | 확인 배속·환경 | 체감 메모 |
-| :--- | :--- | :--- | :--- |
-| 2026-12-22 | `drawRacketFace` 신설 (`BRIGHT_STRENGTH = 0.68`, `DARK_STRENGTH = 0.55`, 그라데이션 `0.45 / 0.65`), `lightSign` 추가 (파트너 뒷면 반전) | `0.4x` / OLED | 구분이 잘 보이도록 강한 테스트 값으로 적용. 과하면 `0.35 / 0.30` → `0.15 / 0.14` 순으로 축소 예정 |
-| 2026-12-22 | `drawUpperBody` 내 `ctx.globalAlpha = Math.min(1, style.alpha + 0.3)` 공통 위치 이동 | `0.4x` | 파트너 스윙 시 라켓이 `0.78 → 0.48`로 투명해지던 현상 수정 |
-| 2026-12-22 | `index.html` `speedSelect` 기본값 `1.0` → `0.4` 변경 | 초기 실행 | 시작 시 슬로우 모션으로 스윙·음영 확인 용이 |
+| 백스핀 (`backspin`) | `drawSwingArc` | `FH(backspinFH.p0 → p2)` / `BH(x=0, y=-25 → +30*t)`, 선 `4.5`, 타원 `(13, 7.5)`, 회전 `0.35 + 0.15*t` | FH 3D 직선 보간, BH 로컬 유지 |
+| 탑스핀 (`topspin`) | `drawSwingArc` | `FH(topspinFH.p0 → p1 → p2)` /
