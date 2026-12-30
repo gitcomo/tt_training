@@ -5,10 +5,12 @@ import { Renderer } from './renderer.js';
 import { SCENARIOS } from '../scenarios/index.js';
 
 export class SimulationEngine {
-  constructor(canvas, ui) {
+  constructor(canvas, ui, hooks = {}) {
+
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.ui = ui;
+    this.onBeforeTick = hooks.onBeforeTick || null;
     this.scenario = null;
     this.lastTime = performance.now();
     this.state = this._createInitialState();
@@ -292,6 +294,7 @@ export class SimulationEngine {
   }
 
   tick(now) {
+    if (this.onBeforeTick) this.onBeforeTick(now);
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
     const opts = this.ui.getOptions();

@@ -14,9 +14,9 @@
 ### 3-3. `engine.state` 구조 (`js/core/engine.js`)
 ```js
 {
-  idle: true,               // 초기/종목 변경 시 정지 대기 (캔버스 클릭 또는 시작 버튼으로 해제)
+  idle: true,               // 초기/종목 변경 시 정지 대기 (RESTART 또는 TOGGLE_PLAY 액션으로 해제)
   playing: false,
-  waitingForInput: false,   // 내 타점 도착 후 스윙 버튼 입력 대기
+  waitingForInput: false,   // 내 타점 도착 후 스윙 액션 입력 대기
   countdown: 0,             // 3초 카운트다운 타이머
   lastCountdownInt: 0,
   seg: null,                // 현재 진행 중인 타구 세그먼트
@@ -81,3 +81,25 @@ export const myScenario = {
   getBadgeStatus(engine, isBlind) {}         // { turnText, turnClass, shotText, shotClass }
 };
 ```
+
+### 3-6. 입력 파이프라인 계약 (`js/input/`)
+* **3계층 흐름:** `1계층(플랫폼 소스)` → `NormalizedInputEvent` → `2계층(제스처 해석)` → `GestureEvent` → `3계층(액션 매핑)` → `DomainAction`
+* **논리 버튼 (`LogicalButton`):** `'PRIMARY' | 'SECONDARY' | 'AUX_1' | 'START' | 'SELECT'`
+* **정규화 입력 이벤트 (`NormalizedInputEvent`):**
+  ```js
+  {
+    control: 'PRIMARY',       // LogicalButton
+    phase: 'down' | 'up',     // 버튼 엣지
+    tsMs: 12345.6,            // 단조 시계 기준 밀리초 (PWA: performance.now())
+    source: 'gamepad' | 'keyboard' | 'ui'
+  }
+  ```
+* **도메인 액션 (`DomainAction`):**
+  * `'SWING_TOPSPIN'` → `engine.executeMySwing('topspin')`
+  * `'SWING_BACKSPIN'` → `engine.executeMySwing('backspin')`
+  * `'REPLAY'` → `engine.replay()`
+  * `'TOGGLE_PLAY'` → `engine.togglePlay()`
+  * `'RESTART'` → `engine.scheduleRestart()`
+* **모듈 연결 시그니처:**
+  * `new SimulationEngine(canvas, ui, { onBeforeTick: (nowMs) => input.poll(nowMs) })` — 엔진은 브라우저 입력 API를 직접 참조하지 않고 틱 훅만 호출합니다.
+  * `UI.bindEvents(engine, onAction)` — DOM 클릭·터치 이벤트를 `onAction(domainAction)`으로 전달해 게임패드·키보드와 동일한 파이프라인으로 합류시킵니다.

@@ -3,7 +3,7 @@ import { SHOTS, ShotUtils } from '../core/shots.js';
 
 export const doublesStep = {
   id: 'doublesStep',
-  name: '복식 스텝 연습',
+  name: '복식 스텝 연습ᆽ',
   hasPartner: true,
   showOppGuides: true,
 

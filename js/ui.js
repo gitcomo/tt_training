@@ -95,29 +95,24 @@ export const UI = {
     this.el.shotBadge.className = status.shotClass;
   },
 
-  bindEvents(engine) {
-    this.el.canvas.addEventListener('click', () => engine.scheduleRestart());
+  bindEvents(engine, onAction) {
+    this.el.canvas.addEventListener('click', () => onAction('RESTART'));
 
     this.el.btnTopspin.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      engine.executeMySwing('topspin');
+      onAction('SWING_TOPSPIN');
     });
     this.el.btnBackspin.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      engine.executeMySwing('backspin');
+      onAction('SWING_BACKSPIN');
     });
-    this.el.btnReplay.addEventListener('click', () => engine.replay());
+    this.el.btnReplay.addEventListener('click', () => onAction('REPLAY'));
+    this.el.toggleBtn.addEventListener('click', () => onAction('TOGGLE_PLAY'));
 
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') engine.executeMySwing('topspin');
-      if (e.key === 'ArrowRight') engine.executeMySwing('backspin');
-      if (e.key === 'r' || e.key === 'R') engine.replay();
-    });
-
-    this.el.toggleBtn.addEventListener('click', () => engine.togglePlay());
     this.el.blindCheck.addEventListener('change', () => this.updateBadges(engine));
     this.el.scenarioSelect.addEventListener('change', (e) => {
       engine.setScenario(e.target.value);
     });
   }
+
 };
