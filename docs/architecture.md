@@ -84,20 +84,20 @@ flowchart TD
 |---|---|---|
 
 | `index.html` | DOM 뼈대, PWA 메타태그 | `#court`, `#btnTopspin`, `#btnFlat`, `#btnBackspin`, `#btnReplay`, `#turnBadge`, `#shotBadge`, `#toggleBtn`, `#speedSelect`, `#blindCheck`, `#guideCheck`, `#soundCheck`, `#scenarioSelect` |
-| `style.css` | 다크 테마 레이아웃·버튼 스타일 | `.wrap`(max 440px), `canvas`(5:8), `.swing-btn.pulse`, `.scenario-bar` |
+| `style.css` | 다크 테마 레이아웃·버튼 스타일 | `.wrap`(max 440px), `canvas`(5:8), `.swing-btn.pulse`, `.swing-btn.flat.armed`, `.badge.miss`, `button.util:disabled`, `.scenario-bar` |
 | `sw.js` | 오프라인 PWA 캐시 | `CACHE_NAME`(`tt-sim-cache-v4`), `ASSETS` 프리캐시(`js/input/*.js` 포함), Network-First fetch |
 | `js/main.js` | 앱 진입점·모듈 조립 | `UI`, `InputManager`, `SimulationEngine` 초기화 및 도메인 액션 라우팅, Service Worker 등록 |
-| `js/ui.js` | DOM 표시·옵션·클릭 바인딩 | `UI` (`initScenarios`, `applyScenarioConfig`, `getOptions`, `syncWaiting`, `syncReplayButton`, `syncPlayButton`, `updateBadges`, `bindEvents`) |
+| `js/ui.js` | DOM 표시·옵션·클릭 바인딩 | `UI` (`initScenarios`, `applyScenarioConfig`, `getOptions`, `syncWaiting`, `syncBlockArmed`, `syncReplayButton`, `syncPlayButton`, `updateBadges`, `bindEvents`) |
 | `js/input/index.js` | 입력 파사드·3계층 액션 매핑 | `createInputManager` (`poll`, `dispatchAction`, `destroy`) |
 | `js/input/bindings.js` | 기기·제스처·액션 매핑 테이블 | `KEYBOARD_BINDINGS`, `GAMEPAD_BINDINGS` (8BitDo Micro D 모드), `ACTION_BINDINGS` |
 | `js/input/gamepadSource.js` | 1계층: 게임패드 rAF 폴링 | `createGamepadSource` (`poll`, `reset`, `destroy`), `blur`/`visibilitychange` 키 고착 방지 |
 | `js/input/keyboardSource.js` | 1계층: 키보드 이벤트 수집 | `createKeyboardSource` (`reset`, `destroy`), `e.repeat` 및 폼 입력 포커스 차단 |
 | `js/input/gestureInterpreter.js` | 2계층: 제스처 해석기 | `createGestureInterpreter` (`handleEvent`, `update`, `reset`), `tsMs` 기반 디바운스(추후 롱프레스·더블탭 확장 지점) |
-| `js/core/config.js` | 물리 규격·좌표 매핑·3D 투영 | `CONFIG`, `Coord`(`visZToPhysZ`, `physZToVisZ`), `Camera`(`project`) |
-| `js/core/shots.js` | 구질 데이터·궤적 계산 | `SHOTS`(8종), `ShotUtils`(`getSwingColor`, `getDisplayBallColor`, `getTargetZ`, `getOppZ`, `computeBallState`) |
+| `js/core/config.js` | 물리 규격·좌표 매핑·3D 투영 | `CONFIG`(`Z_MID` 105cm, `TIMING_WINDOW_M`, `MISS_Z_M`, `FLOOR_Y`, `AIR_DRAG_PRE/POST`), `Coord`(`visZToPhysZ`, `physZToVisZ`), `Camera`(`project`, 내 쪽 `z > 1.0` 좌우 깊이 보정) |
+| `js/core/shots.js` | 구질 데이터·궤적 계산 | `SHOTS`(8종), `ShotUtils`(`getSwingColor`, `getDisplayBallColor`, `getTargetZ`, `getOppZ`, `lerpHexColor`, `isInHitWindow`, `applyDragU`, `computeBallState`) |
 | `js/core/audio.js` | Web Audio 효과음 | `AudioFX`(`beep`, `checkSegmentSounds`) |
 | `js/core/renderer.js` | 캔버스 순수 렌더링 | `Renderer`(`renderFrame`, `drawTable`, `drawNet`, `drawUpperBody`, `drawSwingArc`, `drawBall`, `drawStartOverlay`, `drawCountdown`) |
-| `js/core/engine.js` | 공통 상태·물리 세그먼트·루프 | `SimulationEngine`(`setScenario`, `startSegment`, `executeMySwing`, `replay`, `scheduleRestart`, `togglePlay`, `tick`, `onBeforeTick` 훅) |
+| `js/core/engine.js` | 공통 상태·물리 세그먼트·루프 | `SimulationEngine`(`setScenario`, `startSegment`, `triggerMiss`, `executeMySwing`, `replay`, `scheduleRestart`, `togglePlay`, `tick`, `onBeforeTick` 훅) |
 | `js/scenarios/index.js` | 시나리오 레지스트리 | `SCENARIOS` (`doublesStep`, `singlesCutDrive`, `fhBhFootwork`) |
 
 ### 2-2. 등록된 연습 시나리오 및 스펙 문서 (`docs/scenarios/`)

@@ -74,12 +74,17 @@ export const UI = {
     this.el.btnReplay.disabled = !enabled;
   },
 
-  syncPlayButton(isPlaying, isIdle = false) {
+  syncPlayButton(isPlaying, isIdle = false, isMissed = false) {
+    this.el.toggleBtn.disabled = isMissed;
     if (isIdle) {
       this.el.toggleBtn.textContent = '시작';
       return;
     }
     this.el.toggleBtn.textContent = isPlaying ? '일시정지' : '재생';
+  },
+
+  syncBlockArmed(isArmed) {
+    this.el.btnFlat.classList.toggle('armed', isArmed);
   },
 
   updateBadges(engine) {
@@ -91,6 +96,27 @@ export const UI = {
       this.el.shotBadge.className = 'badge';
       return;
     }
+    if (engine.state.missed) {
+      this.el.turnBadge.textContent = `${engine.state.missReason} · 리플레이 또는 재시작`;
+      this.el.turnBadge.className = 'badge miss';
+      if (engine.state.seg) {
+        const prefix = engine.state.seg.isBlock ? '상대 블록: ' : '상대: ';
+        this.el.shotBadge.textContent = prefix + engine.state.seg.sh.name;
+        this.el.shotBadge.className = 'badge ' + engine.state.seg.sh.type;
+      }
+      return;
+    }
+    if (engine.state.whiffed) {
+      this.el.turnBadge.textContent = `${engine.state.whiffReason} (통과 중)`;
+      this.el.turnBadge.className = 'badge miss';
+      return;
+    }
+    if (engine.state.blockArmed) {
+      this.el.turnBadge.textContent = '블록 준비 완료 (거리선 통과 시 자동 타격)';
+      this.el.turnBadge.className = 'badge wait';
+      return;
+    }
+
     const status = engine.scenario.getBadgeStatus(engine, this.el.blindCheck.checked);
     if (!status) return;
     this.el.turnBadge.textContent = status.turnText;

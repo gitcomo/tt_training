@@ -34,6 +34,11 @@ canvas {
 .swing-btn.flat { background: #334155; border-color: #cbd5e1; color: #fff; }
 .swing-btn.backspin { background: #004e8c; border-color: #38bdf8; color: #fff; }
 .swing-btn.pulse { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.8); }
+.swing-btn.flat.armed {
+  background: #475569;
+  border-color: #facc15;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.75);
+}
 
 .replay-btn {
   flex: 0 0 88px;
@@ -58,6 +63,8 @@ canvas {
 .badge.topspin { color: #fb923c; }
 .badge.nospin { color: #a3e635; }
 .badge.wait { color: #facc15; }
+.badge.miss { color: #f87171; }
+button.util:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .controls {
   background: #0f172a; border: 1px solid #26303d; border-radius: 8px;
