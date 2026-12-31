@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "tt_training",
+    "site": "tt-training100",
     "public": ".",
     "ignore": [
       "firebase.json",
