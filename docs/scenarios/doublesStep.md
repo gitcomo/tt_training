@@ -64,19 +64,7 @@ stateDiagram-v2
 
 ### 3-2. AI 응수 확률 (`resolveAiShot` — 선수 프로필 기반)
 
-`resolveAiShot(incomingShotKey, engine, role)`는 `PlayerStore.resolveShot(engine.getPlayer(role), incomingShotKey)`에 위임하여 `players.json`에 정의된 선수별 가중치(`weight`)로 다음 구질을 결정합니다. 설정 팝업에서 파트너(`partner`)와 상대방(`opponent`)에 서로 다른 선수를 배정할 수 있습니다.
-
-* **기본 선수 (`standard_v1`) 기준 확률표 (`players.json`):**
-
-| 수신 구질 (`incoming`) | AI 응수 분기 (가중치 비율) |
-|---|---|
-| `noSpin` | `midTopspin` (50%) · `backspin_2` (25%) · `backspin_4` (25%) |
-| `shortBackspin` / `longBackspin` | `noSpin` (30%) · `longBackspin` (25%) · `shortBackspin` (20%) · `loopTopspin` (25%) |
-| `backspin_2` | `midTopspin` (60%) · `longBackspin` (40%) |
-| `backspin_4` | `powerTopspin` (60%) · `backspin_2` (40%) |
-| `loopTopspin` | `midTopspin` 블록 (80%) · `powerTopspin` (10%) · `backspin_4` (10%) |
-| `midTopspin` | `powerTopspin` (45%) · `midTopspin` (35%) · `longBackspin` (10%) · `noSpin` 블록 (10%) |
-| `powerTopspin` | `midTopspin` 블록 (80%) · `powerTopspin` (20%) |
+`resolveAiShot(incomingShotKey, engine, role)`는 `PlayerStore.resolveShot(engine.getPlayer(role), incomingShotKey)`에 위임하여 `players.js`에 정의된 선수별 가중치(`weight`)로 다음 구질을 결정합니다. 설정 팝업에서 파트너(`partner`)와 상대방(`opponent`)에 서로 다른 선수를 배정할 수 있습니다.
 
 ---
 

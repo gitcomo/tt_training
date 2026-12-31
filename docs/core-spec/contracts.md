@@ -124,8 +124,8 @@ export const myScenario = {
 * `isInHitWindow(seg, t, zM)`: 바운스(`tBounce`) 이전은 `false`. 탑스핀은 목표 거리선(`seg.zFullEnd`) 전후 `TIMING_WINDOW_M`(±10cm) 이내만 `true`, 하회전·무회전은 바운스 이후 `true`.
 * `computeBallState(...)`: `{ x, z, y, color, hitRatio }` 반환. 내 차례 공은 목표 거리선까지 거쳐가는 모든 거리선(`Z_CLOSE`, `Z_HALF_MID`, `Z_MID` 중 `<= seg.zFullEnd`) 전후 ±20cm 구간에서 `hitRatio`를 계산해 `#ff1e1e` 그라데이션을 적용하며, `Renderer.drawBall()`에서 공 내부 채우기(`fillStyle`)에도 동일하게 보간.
 
-### 3-8. 선수 성향 데이터 계약 (`players.json` / `js/core/players.js`)
-* **JSON 스키마 (`players.json`):**
+### 3-8. 선수 성향 데이터 계약 (`js/core/players.js`)
+* **JSON 스키마: 코드 안으로 흡수됐으므로 차후 수정 필요:**
   ```json
   {
     "version": 1,
@@ -146,7 +146,6 @@ export const myScenario = {
   }
   ```
 * **`PlayerStore` 주요 메서드:**
-  * `load()`: 부팅 시 `./players.json` 비동기 로드 (실패 시 내장 폴백 사용).
   * `getSlotsForScenario(scenario)`: `scenario.playerSlots` 우선, 미지정 시 `hasPartner ? ['partner', 'opponent'] : ['opponent']`.
   * `getScenarioAssignments(scenario)` / `setScenarioAssignments(scenarioId, roleMap)`: `localStorage`(`tt-sim-scenario-players-v1`)에 시나리오별 역할-선수 ID 매핑을 저장·복원 (삭제된 ID는 `defaultPlayerId`로 자동 폴백).
   * `resolveShot(player, incomingShotKey)`: `responses[incomingShotKey]`의 `weight` 합계 기준 가중치 추첨 후 `{ shotKey, isBlock }` 반환 (미등록 구질은 `fallback` 반환).

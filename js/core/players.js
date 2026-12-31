@@ -1,49 +1,72 @@
 const STORAGE_KEY = 'tt-sim-scenario-players-v1';
 
-const FALLBACK_DATA = {
-  version: 1,
-  defaultPlayerId: 'standard_v1',
-  players: [
-    {
-      id: 'standard_v1',
-      name: '기본 선수',
-      summary: '기본 폴백 성향',
-      responses: {},
-      fallback: { shotKey: 'midTopspin', isBlock: false }
-    }
-  ]
-};
+export const DEFAULT_PLAYER_ID = 'standard_v1';
 
 export const ROLE_LABELS = {
   partner: '파트너',
-  opponent: '상대방'
+  opponent: '상대방',
 };
+
+// 선수별 구질 대응 성향 프로필 (weight 합계는 100이 아니어도 비율로 자동 계산)
+export const PLAYER_PROFILES = [
+  {
+    id: 'standard_v1',
+    name: '기본 선수 (현재 성향)',
+    summary: '기존 시뮬레이터 기본 성향 · 드라이브는 블록 위주, 하회전은 드라이브·커트 혼합',
+    responses: {
+      noSpin: [
+        { shotKey: 'midTopspin', weight: 50 },
+        { shotKey: 'backspin_2', weight: 25 },
+        { shotKey: 'backspin_4', weight: 25 },
+      ],
+      backspin_4: [
+        { shotKey: 'powerTopspin', weight: 60 },
+        { shotKey: 'backspin_2', weight: 40 },
+      ],
+      backspin_2: [
+        { shotKey: 'midTopspin', weight: 60 },
+        { shotKey: 'longBackspin', weight: 40 },
+      ],
+      midTopspin: [
+        { shotKey: 'longBackspin', weight: 10 },
+        { shotKey: 'noSpin', isBlock: true, weight: 10 },
+        { shotKey: 'powerTopspin', weight: 45 },
+        { shotKey: 'midTopspin', weight: 35 },
+      ],
+      powerTopspin: [
+        { shotKey: 'powerTopspin', weight: 20 },
+        { shotKey: 'midTopspin', isBlock: true, weight: 80 },
+      ],
+      loopTopspin: [
+        { shotKey: 'midTopspin', isBlock: true, weight: 80 },
+        { shotKey: 'powerTopspin', weight: 10 },
+        { shotKey: 'backspin_4', weight: 10 },
+      ],
+      longBackspin: [
+        { shotKey: 'noSpin', weight: 30 },
+        { shotKey: 'longBackspin', weight: 25 },
+        { shotKey: 'shortBackspin', weight: 20 },
+        { shotKey: 'loopTopspin', weight: 25 },
+      ],
+      shortBackspin: [
+        { shotKey: 'noSpin', weight: 30 },
+        { shotKey: 'longBackspin', weight: 25 },
+        { shotKey: 'shortBackspin', weight: 20 },
+        { shotKey: 'loopTopspin', weight: 25 },
+      ],
+    },
+    fallback: { shotKey: 'midTopspin', isBlock: false },
+  },
+];
 
 class PlayerStoreImpl {
   constructor() {
-    this.players = [...FALLBACK_DATA.players];
+    this.players = PLAYER_PROFILES;
     this.playerMap = new Map(this.players.map((p) => [p.id, p]));
-    this.defaultPlayerId = FALLBACK_DATA.defaultPlayerId;
+    this.defaultPlayerId = this.playerMap.has(DEFAULT_PLAYER_ID)
+      ? DEFAULT_PLAYER_ID
+      : this.players[0].id;
     this.assignments = this._loadAssignments();
-  }
-
-  async load() {
-    try {
-      const url = new URL('../../players.json', import.meta.url);
-      const res = await fetch(url, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (Array.isArray(json.players) && json.players.length > 0) {
-        this.players = json.players;
-        this.playerMap = new Map(this.players.map((p) => [p.id, p]));
-        this.defaultPlayerId = this.playerMap.has(json.defaultPlayerId)
-          ? json.defaultPlayerId
-          : this.players[0].id;
-      }
-    } catch (err) {
-      console.warn('[PlayerStore] players.json 로드 실패, 폴백 사용:', err);
-    }
-    return this.players;
   }
 
   _loadAssignments() {
@@ -95,7 +118,7 @@ class PlayerStoreImpl {
   setScenarioAssignments(scenarioId, roleMap) {
     this.assignments[scenarioId] = {
       ...(this.assignments[scenarioId] || {}),
-      ...roleMap
+      ...roleMap,
     };
     this._saveAssignments();
   }

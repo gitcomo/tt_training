@@ -1,8 +1,8 @@
-
 import { UI } from './ui.js';
 import { SimulationEngine } from './core/engine.js';
-import { PlayerStore } from './core/players.js';
 import { createInputManager } from './input/index.js';
+
+UI.initScenarios();
 
 let engine;
 
@@ -32,22 +32,15 @@ const input = createInputManager({
   },
 });
 
-async function bootstrap() {
-  await PlayerStore.load();
-  UI.initScenarios();
+engine = new SimulationEngine(UI.el.canvas, UI, {
+  onBeforeTick: (nowMs) => {
+    if (!UI.isSettingsOpen()) input.poll(nowMs);
+  },
+});
 
-  engine = new SimulationEngine(UI.el.canvas, UI, {
-    onBeforeTick: (nowMs) => {
-      if (!UI.isSettingsOpen()) input.poll(nowMs);
-    },
-  });
-
-  UI.bindEvents(engine, (action) => input.dispatchAction(action, 'ui'));
-  engine.setScenario(UI.el.scenarioSelect.value);
-  engine.start();
-}
-
-bootstrap();
+UI.bindEvents(engine, (action) => input.dispatchAction(action, 'ui'));
+engine.setScenario(UI.el.scenarioSelect.value);
+engine.start();
 
 if ('serviceWorker' in navigator) {
   const isLocal =
