@@ -6,6 +6,7 @@
 * 물리 거리선 매핑: `Z_CONTACT` / `Z_CLOSE` / `Z_HALF_MID` / `Z_MID` (내 쪽) 및 `OPP_Z_CONTACT` / `OPP_Z_CLOSE` / `OPP_Z_HALF_MID` / `OPP_Z_MID` (상대 쪽)은 `Coord`로 실제 미터(m) 좌표와 변환합니다.
 * 타이밍·미스·공기저항 상수: `TIMING_WINDOW_M`(거리선 전후 `0.10`m), `MISS_Z_M`(`TABLE_L_M + 1.35`m), `FLOOR_Y`(바닥 높이), `AIR_DRAG_PRE`(`0.14`), `AIR_DRAG_POST`(`0.45`).
 * 내 쪽 투영 보정 (`Camera.project`): `z > 1.0` 구간에 한해 `x` 위치에 따라 `depthScale`을 선형 보정해 포핸드(좌측) 간격을 넓히고 백핸드(우측) 간격을 줄입니다. (거리선·공·그림자·파트너가 공통 투영되므로 물리 좌표와 화면 위치 일치)
+* 공 시각 크기 상수: `BALL_BASE_RADIUS`(`7`, 기본 반지름 px), `BALL_HIT_SCALE_BONUS`(`2.0`, `hitRatio = 1`일 때 추가 확대 배율).
 
 ### 3-2. `SHOTS` 키 목록 (`js/core/shots.js`)
 * 무회전: `noSpin`

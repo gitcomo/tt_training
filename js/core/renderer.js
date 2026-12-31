@@ -653,8 +653,10 @@ export const Renderer = {
     ctx.globalAlpha = 1;
 
     const hitRatio = b.hitRatio || 0;
-    const baseRadius = state.waitingForInput ? 9 : 7;
-    const ballRadius = baseRadius * (1 + hitRatio) * ballScale;
+    const baseRadius = state.waitingForInput
+      ? CONFIG.BALL_BASE_RADIUS + 2
+      : CONFIG.BALL_BASE_RADIUS;
+    const ballRadius = baseRadius * (1 + hitRatio * CONFIG.BALL_HIT_SCALE_BONUS) * ballScale;
     ctx.fillStyle = hitRatio > 0
       ? ShotUtils.lerpHexColor('#f8fafc', '#ff1e1e', hitRatio)
       : (state.waitingForInput ? '#facc15' : '#f8fafc');

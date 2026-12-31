@@ -100,7 +100,7 @@ flowchart TD
 | `js/input/gamepadSource.js` | 1계층: 게임패드 rAF 폴링 | `createGamepadSource` (`poll`, `reset`, `destroy`), `blur`/`visibilitychange` 키 고착 방지 |
 | `js/input/keyboardSource.js` | 1계층: 키보드 이벤트 수집 | `createKeyboardSource` (`reset`, `destroy`), `e.repeat` 및 폼 입력 포커스 차단 |
 | `js/input/gestureInterpreter.js` | 2계층: 제스처 해석기 | `createGestureInterpreter` (`handleEvent`, `update`, `reset`), `tsMs` 기반 디바운스(추후 롱프레스·더블탭 확장 지점) |
-| `js/core/config.js` | 물리 규격·좌표 매핑·3D 투영 | `CONFIG`(`Z_MID` 105cm, `TIMING_WINDOW_M`, `MISS_Z_M`, `FLOOR_Y`, `AIR_DRAG_PRE/POST`), `Coord`(`visZToPhysZ`, `physZToVisZ`), `Camera`(`project`, 내 쪽 `z > 1.0` 좌우 깊이 보정) |
+| `js/core/config.js` | 물리 규격·좌표 매핑·3D 투영 | `CONFIG`(`Z_MID`, `BALL_BASE_RADIUS`, `BALL_HIT_SCALE_BONUS`, `TIMING_WINDOW_M`, `MISS_Z_M`, `FLOOR_Y`, `AIR_DRAG_PRE/POST`), `Coord`(`visZToPhysZ`, `physZToVisZ`), `Camera`(`project`, 내 쪽 `z > 1.0` 좌우 깊이 보정) |
 | `js/core/shots.js` | 구질 데이터·궤적 계산 | `SHOTS`(8종), `ShotUtils`(`getSwingColor`, `getDisplayBallColor`, `getTargetZ`, `getOppZ`, `lerpHexColor`, `isInHitWindow`, `applyDragU`, `computeBallState`) |
 | `js/core/players.js` | 선수 프로필 저장소·구질 추첨 | `PlayerStore`(`load`, `getAll`, `getById`, `getDefaultPlayer`, `getSlotsForScenario`, `getScenarioAssignments`, `setScenarioAssignments`, `getPlayerForRole`, `resolveShot`), `ROLE_LABELS`, `localStorage` 영속화 |
 | `js/core/audio.js` | Web Audio 효과음 | `AudioFX`(`beep`, `checkSegmentSounds`) |

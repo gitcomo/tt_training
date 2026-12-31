@@ -10,6 +10,9 @@ export const CONFIG = {
   BODY_SCALE: 0.75,
   SWING_LEAD: 0.16,   // 임팩트 선행 스윙 애니메이션 시간(초)
 
+  BALL_BASE_RADIUS: 7,        // 기본 공 반지름 (px 기준)
+  BALL_HIT_SCALE_BONUS: 2.0,  // 타격 지점(hitRatio=1) 추가 배율 (1.0 = 2배, 1.5 = 2.5배, 2.0 = 3배)
+  
   // 내 쪽 가상 거리선 깊이(z)
   Z_CLOSE: 1.18,
   Z_HALF_MID: 1.30,
