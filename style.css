@@ -89,3 +89,98 @@ label { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #c
 }
 .scenario-bar label { font-weight: 600; color: #94a3b8; white-space: nowrap; }
 .scenario-bar select { flex: 1; font-weight: 600; }
+
+.settings-btn {
+  padding: 6px 10px;
+  border: 1px solid #374151;
+  border-radius: 8px;
+  background: #1f2937;
+  color: #e5e7eb;
+  font-size: 15px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.settings-btn:hover {
+  background: #374151;
+}
+
+.settings-modal {
+  width: min(360px, 90vw);
+  padding: 0;
+  border: 1px solid #374151;
+  border-radius: 12px;
+  background: #111827;
+  color: #f3f4f6;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+}
+
+.settings-modal::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #1f2937;
+}
+
+.settings-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.settings-close {
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.settings-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.player-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.player-slot label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #d1d5db;
+}
+
+.player-slot select {
+  padding: 8px 10px;
+  border: 1px solid #374151;
+  border-radius: 8px;
+  background: #1f2937;
+  color: #f9fafb;
+  font-size: 14px;
+}
+
+.player-summary {
+  margin: 0;
+  font-size: 12px;
+  color: #9ca3af;
+  line-height: 1.4;
+}
+
+.settings-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #1f2937;
+}

@@ -8,7 +8,7 @@ stateDiagram-v2
     Countdown --> Countdown : tick() (매초 비프음, countdown > 0)
     Countdown --> Rallying : countdown <= 0 → scenario.startNewRally()
 
-state "진행 중 (playing: true)" as Active {
+    state "진행 중 (playing: true)" as Active {
         Rallying --> Rallying : tick() (elapsed 증가, 감속 궤적, 유효 구간 펄스, blockArmed 도달 시 자동 타격)
         Rallying --> Rallying : executeMySwing() (유효 타격 → startSegment() / 블록 선입력 → blockArmed / 범위 밖 → whiffed)
         Rallying --> Rallying : advanceRally() (AI/파트너 차례 종료 → 다음 startSegment())
@@ -16,10 +16,10 @@ state "진행 중 (playing: true)" as Active {
 
     Rallying --> Missed : triggerMiss() (MISS_Z_M 통과 또는 FLOOR_Y 착지; whiffed 시 해당 사유 기록)
 
-    Active --> Paused : togglePlay() (TOGGLE_PLAY)
-    Countdown --> Paused : togglePlay() (TOGGLE_PLAY)
-    Paused --> Countdown : togglePlay() (TOGGLE_PLAY, countdown > 0)
-    Paused --> Active : togglePlay() (TOGGLE_PLAY, countdown == 0)
+    Active --> Paused : togglePlay() / 설정 팝업 오픈
+    Countdown --> Paused : togglePlay() / 설정 팝업 오픈
+    Paused --> Countdown : togglePlay() / 설정 취소 (countdown > 0)
+    Paused --> Active : togglePlay() / 설정 취소 (countdown == 0)
 
     Active --> Countdown : scheduleRestart() (RESTART)
     Paused --> Countdown : scheduleRestart() (RESTART)
@@ -29,10 +29,10 @@ state "진행 중 (playing: true)" as Active {
     Paused --> Rallying : replay() (REPLAY)
     Missed --> Rallying : replay() (REPLAY, 스냅샷 존재 시)
 
-    Active --> Idle : setScenario() (종목 변경)
-    Countdown --> Idle : setScenario() (종목 변경)
-    Paused --> Idle : setScenario() (종목 변경)
-    Missed --> Idle : setScenario() (종목 변경)
+    Active --> Idle : setScenario() (종목 변경 / 선수 설정 변경 적용)
+    Countdown --> Idle : setScenario() (종목 변경 / 선수 설정 변경 적용)
+    Paused --> Idle : setScenario() (종목 변경 / 선수 설정 변경 적용)
+    Missed --> Idle : setScenario() (종목 변경 / 선수 설정 변경 적용)
 ```
 
 | 상태 | `idle` | `playing` | `missed` | `countdown` | `waitingForInput` | `seg` |
@@ -47,3 +47,4 @@ state "진행 중 (playing: true)" as Active {
 * **버튼 강조(`pulse`):** 정지 대기 대신 `tick()`에서 `ShotUtils.isInHitWindow()` 결과로 `UI.syncWaiting()`을 실시간 갱신합니다.
 * **헛스윙 처리 (`whiffed`):** 탑스핀 ±10cm 범위 밖 스윙 시 공을 즉시 멈추지 않고 `whiffed = true`로 추가 입력만 차단한 뒤, 공이 `MISS_Z_M` 통과 또는 `FLOOR_Y` 착지할 때 `Missed`로 전이합니다.
 * **블록 선입력 (`blockArmed`):** 목표 거리선 도달 전 `SWING_FLAT` 입력 시 준비 상태(`#btnFlat.armed`)로 대기하다가, 공이 목표 거리선을 통과하는 순간(`zM >= targetZM`) 자동으로 유효타 처리합니다.
+* **설정 팝업 (`#scenarioSettingsModal`):** 오픈 시 진행 중이면 `Paused`로 일시정지되고 입력 폴링/액션이 차단됩니다. 선수가 변경되어 적용하면 `setScenario()`로 `Idle` 초기화되며, 변경 없이 닫거나 취소하면 직전 재생 상태로 복귀합니다.

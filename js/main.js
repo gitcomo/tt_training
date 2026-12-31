@@ -1,21 +1,21 @@
+
 import { UI } from './ui.js';
 import { SimulationEngine } from './core/engine.js';
+import { PlayerStore } from './core/players.js';
 import { createInputManager } from './input/index.js';
-
-UI.initScenarios();
 
 let engine;
 
 const input = createInputManager({
   onAction(action) {
-    if (!engine) return;
+    if (!engine || UI.isSettingsOpen()) return;
     switch (action) {
       case 'SWING_TOPSPIN':
         engine.executeMySwing('topspin');
         break;
       case 'SWING_FLAT':
         engine.executeMySwing('flat');
-        break;        
+        break;
       case 'SWING_BACKSPIN':
         engine.executeMySwing('backspin');
         break;
@@ -32,13 +32,22 @@ const input = createInputManager({
   },
 });
 
-engine = new SimulationEngine(UI.el.canvas, UI, {
-  onBeforeTick: (nowMs) => input.poll(nowMs),
-});
+async function bootstrap() {
+  await PlayerStore.load();
+  UI.initScenarios();
 
-UI.bindEvents(engine, (action) => input.dispatchAction(action, 'ui'));
-engine.setScenario(UI.el.scenarioSelect.value);
-engine.start();
+  engine = new SimulationEngine(UI.el.canvas, UI, {
+    onBeforeTick: (nowMs) => {
+      if (!UI.isSettingsOpen()) input.poll(nowMs);
+    },
+  });
+
+  UI.bindEvents(engine, (action) => input.dispatchAction(action, 'ui'));
+  engine.setScenario(UI.el.scenarioSelect.value);
+  engine.start();
+}
+
+bootstrap();
 
 if ('serviceWorker' in navigator) {
   const isLocal =

@@ -64,6 +64,7 @@ export const myScenario = {
   name: '풀다운 표시 이름',
   hasPartner: false,
   showOppGuides: true,
+  playerSlots: ['opponent'], // (선택) 설정 팝업에서 선택할 역할 목록. 생략 시 hasPartner 기준 자동 결정
 
   // (선택) 시나리오별 UI 커스터마이징 — 생략 시 기본 라벨 복원, 옵션은 현재 설정 유지
   ui: {
@@ -80,17 +81,17 @@ export const myScenario = {
     }
   },
 
-  initScenarioData() {},                     // engine.state.scenarioData 초기값 반환
-  resolveReturnShot(incomingShotKey, swingType) {}, // 내 스윙('topspin'|'flat'|'backspin') → 반환 shotKey
-  resolveAiShot(incomingShotKey) {},         // AI 응수 → { shotKey, isBlock }
-  startNewRally(engine) {},                  // 랠리 시작 세그먼트 생성
-  onSegmentCreated(engine, seg, fixedOpts) {}, // (선택) 리플레이 스냅샷·전술 상태 갱신
-  advanceRally(engine) {},                   // AI/파트너 차례 세그먼트 종료 시 다음 타구 생성 (내 차례는 tick()에서 실시간 통과·미스 판정)
-  updateActors(engine) {},                   // 매 프레임 opp/partner 위치 및 라켓 준비점(dotPos) 갱신
-  canReplay(engine) {},                      // 리플레이 버튼 활성화 여부 (boolean)
-  replay(engine) {},                         // 리플레이 실행
-  getCountdownSubtitle(engine) {},           // 카운트다운 오버레이 하단 문구
-  getBadgeStatus(engine, isBlind) {}         // { turnText, turnClass, shotText, shotClass } (idle/missed 상태는 UI.updateBadges()가 우선 처리)
+  initScenarioData() {},                             // engine.state.scenarioData 초기값 반환
+  resolveReturnShot(incomingShotKey, swingType) {},  // 내 스윙('topspin'|'flat'|'backspin') → 반환 shotKey
+  resolveAiShot(incomingShotKey, engine, role) {},   // AI 응수 ('opponent'|'partner') → { shotKey, isBlock }
+  startNewRally(engine) {},                          // 랠리 시작 세그먼트 생성
+  onSegmentCreated(engine, seg, fixedOpts) {},       // (선택) 리플레이 스냅샷·전술 상태 갱신
+  advanceRally(engine) {},                           // AI/파트너 차례 세그먼트 종료 시 다음 타구 생성 (내 차례는 tick()에서 실시간 통과·미스 판정)
+  updateActors(engine) {},                           // 매 프레임 opp/partner 위치 및 라켓 준비점(dotPos) 갱신
+  canReplay(engine) {},                              // 리플레이 버튼 활성화 여부 (boolean)
+  replay(engine) {},                                 // 리플레이 실행
+  getCountdownSubtitle(engine) {},                   // 카운트다운 오버레이 하단 문구
+  getBadgeStatus(engine, isBlind) {}                 // { turnText, turnClass, shotText, shotClass } (idle/missed 상태는 UI.updateBadges()가 우선 처리)
 };
 ```
 
@@ -114,10 +115,38 @@ export const myScenario = {
   * `'TOGGLE_PLAY'` → `engine.togglePlay()` (`missed` 상태에서는 무시)
   * `'RESTART'` → `engine.scheduleRestart()` (`missed` 상태에서도 허용)
 * **모듈 연결 시그니처:**
-  * `new SimulationEngine(canvas, ui, { onBeforeTick: (nowMs) => input.poll(nowMs) })` — 엔진은 브라우저 입력 API를 직접 참조하지 않고 틱 훅만 호출합니다.
+  * `new SimulationEngine(canvas, ui, { onBeforeTick: (nowMs) => input.poll(nowMs) })` — 엔진은 브라우저 입력 API를 직접 참조하지 않고 틱 훅만 호출합니다. 설정 팝업(`UI.isSettingsOpen()`)이 열려 있을 때는 `main.js`에서 폴링 및 액션 라우팅을 차단합니다.
   * `UI.bindEvents(engine, onAction)` — DOM 클릭·터치 이벤트를 `onAction(domainAction)`으로 전달해 게임패드·키보드와 동일한 파이프라인으로 합류시킵니다.
 
 ### 3-7. 실시간 판정·감속·색상 규칙 (`ShotUtils`)
 * `applyDragU(rawU, k)`: `dragKPre`/`dragKPost` 기반 지수 감속 커브로 바운스 전후 공기저항 감속 적용.
 * `isInHitWindow(seg, t, zM)`: 바운스(`tBounce`) 이전은 `false`. 탑스핀은 목표 거리선(`seg.zFullEnd`) 전후 `TIMING_WINDOW_M`(±10cm) 이내만 `true`, 하회전·무회전은 바운스 이후 `true`.
 * `computeBallState(...)`: `{ x, z, y, color, hitRatio }` 반환. 내 차례 공은 목표 거리선까지 거쳐가는 모든 거리선(`Z_CLOSE`, `Z_HALF_MID`, `Z_MID` 중 `<= seg.zFullEnd`) 전후 ±20cm 구간에서 `hitRatio`를 계산해 `#ff1e1e` 그라데이션을 적용하며, `Renderer.drawBall()`에서 공 내부 채우기(`fillStyle`)에도 동일하게 보간.
+
+### 3-8. 선수 성향 데이터 계약 (`players.json` / `js/core/players.js`)
+* **JSON 스키마 (`players.json`):**
+  ```json
+  {
+    "version": 1,
+    "defaultPlayerId": "standard_v1",
+    "players": [
+      {
+        "id": "standard_v1",
+        "name": "표시 이름",
+        "summary": "설정 팝업 설명 문구",
+        "responses": {
+          "<incomingShotKey>": [
+            { "shotKey": "<outShotKey>", "isBlock": false, "weight": 50 }
+          ]
+        },
+        "fallback": { "shotKey": "midTopspin", "isBlock": false }
+      }
+    ]
+  }
+  ```
+* **`PlayerStore` 주요 메서드:**
+  * `load()`: 부팅 시 `./players.json` 비동기 로드 (실패 시 내장 폴백 사용).
+  * `getSlotsForScenario(scenario)`: `scenario.playerSlots` 우선, 미지정 시 `hasPartner ? ['partner', 'opponent'] : ['opponent']`.
+  * `getScenarioAssignments(scenario)` / `setScenarioAssignments(scenarioId, roleMap)`: `localStorage`(`tt-sim-scenario-players-v1`)에 시나리오별 역할-선수 ID 매핑을 저장·복원 (삭제된 ID는 `defaultPlayerId`로 자동 폴백).
+  * `resolveShot(player, incomingShotKey)`: `responses[incomingShotKey]`의 `weight` 합계 기준 가중치 추첨 후 `{ shotKey, isBlock }` 반환 (미등록 구질은 `fallback` 반환).
+* **엔진 조회 메서드:** `engine.getPlayer(role)` — 현재 시나리오에 배정된 `role` (`'partner' | 'opponent'`)의 선수 프로필을 반환합니다.

@@ -1,11 +1,13 @@
 import { CONFIG } from '../core/config.js';
 import { SHOTS, ShotUtils } from '../core/shots.js';
+import { PlayerStore } from '../core/players.js';
 
 export const doublesStep = {
   id: 'doublesStep',
   name: '복식 스텝 연습',
   hasPartner: true,
   showOppGuides: true,
+  playerSlots: ['partner', 'opponent'],
 
   initScenarioData() {
     return { nextStarter: 'partner', replaySnap: null };
@@ -41,38 +43,9 @@ export const doublesStep = {
     return incomingShotKey;
   },
 
-  resolveAiShot(incomingShotKey) {
-    const r = Math.random();
-    if (incomingShotKey === 'noSpin') {
-      if (r < 0.50) return { shotKey: 'midTopspin', isBlock: false };
-      return { shotKey: r < 0.75 ? 'backspin_2' : 'backspin_4', isBlock: false };
-    }
-    if (incomingShotKey === 'backspin_4') {
-      return { shotKey: r < 0.60 ? 'powerTopspin' : 'backspin_2', isBlock: false };
-    }
-    if (incomingShotKey === 'backspin_2') {
-      return { shotKey: r < 0.60 ? 'midTopspin' : 'longBackspin', isBlock: false };
-    }
-    if (incomingShotKey === 'midTopspin') {
-      if (r < 0.10) return { shotKey: 'longBackspin', isBlock: false };
-      if (r < 0.20) return { shotKey: 'noSpin', isBlock: true };
-      return { shotKey: r < 0.65 ? 'powerTopspin' : 'midTopspin', isBlock: false };
-    }
-    if (incomingShotKey === 'powerTopspin') {
-      if (r < 0.20) return { shotKey: 'powerTopspin', isBlock: false };
-      return { shotKey: 'midTopspin', isBlock: true };
-    }
-    if (incomingShotKey === 'loopTopspin') {
-      if (r < 0.80) return { shotKey: 'midTopspin', isBlock: true };
-      return { shotKey: r < 0.90 ? 'powerTopspin' : 'backspin_4', isBlock: false };
-    }
-    if (incomingShotKey === 'longBackspin' || incomingShotKey === 'shortBackspin') {
-      if (r < 0.30) return { shotKey: 'noSpin', isBlock: false };
-      if (r < 0.55) return { shotKey: 'longBackspin', isBlock: false };
-      if (r < 0.75) return { shotKey: 'shortBackspin', isBlock: false };
-      return { shotKey: 'loopTopspin', isBlock: false };
-    }
-    return { shotKey: 'midTopspin', isBlock: false };
+  resolveAiShot(incomingShotKey, engine, role = 'opponent') {
+    const player = engine?.getPlayer ? engine.getPlayer(role) : PlayerStore.getDefaultPlayer();
+    return PlayerStore.resolveShot(player, incomingShotKey);
   },
 
   startNewRally(engine) {
@@ -173,7 +146,7 @@ export const doublesStep = {
     if (s.direction === 'near_to_opp') {
       const oppNext = s.nextShotKey
         ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
-        : this.resolveAiShot(s.shotKey);
+        : this.resolveAiShot(s.shotKey, engine, 'opponent');
       const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
 
       if (!hadPreSwing) {
@@ -201,7 +174,7 @@ export const doublesStep = {
 
       const partnerNext = s.nextShotKey
         ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
-        : this.resolveAiShot(s.shotKey);
+        : this.resolveAiShot(s.shotKey, engine, 'partner');
       state.partner.x = s.endX;
       state.partner.z = s.isBodyStepIn ? CONFIG.Z_CONTACT : s.zFullEnd;
 

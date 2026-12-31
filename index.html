@@ -54,8 +54,21 @@
   <div class="scenario-bar">
     <label for="scenarioSelect">연습 종목</label>
     <select id="scenarioSelect"></select>
+    <button id="btnScenarioSettings" class="settings-btn" type="button" title="선수 성향 설정">⚙</button>
   </div>
 </div>
+
+<dialog id="scenarioSettingsModal" class="settings-modal">
+  <div class="settings-header">
+    <h3 id="settingsTitle">연습 설정</h3>
+    <button id="btnSettingsClose" class="settings-close" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div id="playerSlotsContainer" class="settings-body"></div>
+  <div class="settings-footer">
+    <button id="btnSettingsCancel" class="util" type="button">취소</button>
+    <button id="btnSettingsSave" class="util primary" type="button">적용</button>
+  </div>
+</dialog>
 
 <script type="module" src="./js/main.js"></script>
 </body>

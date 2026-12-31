@@ -2,6 +2,7 @@ import { CONFIG, Coord, Camera } from './config.js';
 import { SHOTS, ShotUtils } from './shots.js';
 import { AudioFX } from './audio.js';
 import { Renderer } from './renderer.js';
+import { PlayerStore } from './players.js';
 import { SCENARIOS } from '../scenarios/index.js';
 
 export class SimulationEngine {
@@ -50,6 +51,11 @@ _createInitialState() {
     this.ui.syncWaiting(false);
     this.ui.syncReplayButton(false);
     this.ui.updateBadges(this);
+  }
+
+  getPlayer(role) {
+    if (!this.scenario) return PlayerStore.getDefaultPlayer();
+    return PlayerStore.getPlayerForRole(this.scenario, role);
   }
 
   setWaitingForInput(isWaiting) {
@@ -156,7 +162,7 @@ _createInitialState() {
         nextShotKey = fixedOpts.nextShotKey;
         nextIsBlock = !!fixedOpts.nextIsBlock;
       } else {
-        const oppNext = this.scenario.resolveAiShot(shotKey);
+        const oppNext = this.scenario.resolveAiShot(shotKey, this, 'opponent');
         nextShotKey = oppNext.shotKey;
         nextIsBlock = oppNext.isBlock;
       }
@@ -169,7 +175,7 @@ _createInitialState() {
           nextShotKey = fixedOpts.nextShotKey;
           nextIsBlock = !!fixedOpts.nextIsBlock;
         } else {
-          const partnerNext = this.scenario.resolveAiShot(shotKey);
+          const partnerNext = this.scenario.resolveAiShot(shotKey, this, 'partner');
           nextShotKey = partnerNext.shotKey;
           nextIsBlock = partnerNext.isBlock;
         }

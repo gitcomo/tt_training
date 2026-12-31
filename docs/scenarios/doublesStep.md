@@ -12,8 +12,9 @@
 | **Scenario ID** | `doublesStep` | `SCENARIOS` 등록 키 |
 | **표시 이름** | 복식 스텝 연습 | 하단 풀다운 메뉴 노출명 |
 | **파트너 활성화** | `true` | `hasPartner: true` |
+| **선수 슬롯** | `['partner', 'opponent']` | 설정 팝업(`⚙`)에서 파트너·상대방 개별 선택 |
 | **상대 거리선** | `true` | `showOppGuides: true` |
-| **훈련 목표** | 파트너↔나 교대 랠리에서 구질·거리(45/75/100cm) 판단 및 스텝 전환 | 블라인드 모드 대응 |
+| **훈련 목표** | 파트너↔나 교대 랠리에서 구질·거리(45/75/105cm) 판단 및 스텝 전환 | 블라인드 모드 대응 |
 | **전용 상태 (`scenarioData`)** | `{ nextStarter, replaySnap }` | 선공 교대 및 3단계 리플레이 저장 |
 
 ---
@@ -61,9 +62,13 @@ stateDiagram-v2
 | `midTopspin` | `powerTopspin` | `noSpin` | `longBackspin` |
 | `powerTopspin` | `midTopspin` | `midTopspin` | `longBackspin` |
 
-### 3-2. AI 응수 확률 (`resolveAiShot` — 상대·파트너 공통)
+### 3-2. AI 응수 확률 (`resolveAiShot` — 선수 프로필 기반)
 
-| 수신 구질 (`incoming`) | AI 응수 분기 (확률) |
+`resolveAiShot(incomingShotKey, engine, role)`는 `PlayerStore.resolveShot(engine.getPlayer(role), incomingShotKey)`에 위임하여 `players.json`에 정의된 선수별 가중치(`weight`)로 다음 구질을 결정합니다. 설정 팝업에서 파트너(`partner`)와 상대방(`opponent`)에 서로 다른 선수를 배정할 수 있습니다.
+
+* **기본 선수 (`standard_v1`) 기준 확률표 (`players.json`):**
+
+| 수신 구질 (`incoming`) | AI 응수 분기 (가중치 비율) |
 |---|---|
 | `noSpin` | `midTopspin` (50%) · `backspin_2` (25%) · `backspin_4` (25%) |
 | `shortBackspin` / `longBackspin` | `noSpin` (30%) · `longBackspin` (25%) · `shortBackspin` (20%) · `loopTopspin` (25%) |
