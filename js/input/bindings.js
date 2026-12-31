@@ -99,8 +99,11 @@ export const KEYBOARD_BINDINGS = {
  */
 export const GAMEPAD_BINDINGS = Object.freeze([
   { physical: PAD_INPUT.A,  logical: LOGICAL_BTN.TOPSPIN },
+  { physical: PAD_INPUT.DPAD_LEFT, logical: LOGICAL_BTN.TOPSPIN },
+  { physical: PAD_INPUT.DPAD_UP, logical: LOGICAL_BTN.TOPSPIN },
   { physical: PAD_INPUT.Y, logical: LOGICAL_BTN.FLAT },
-  { physical: PAD_INPUT.DPAD_LEFT, logical: LOGICAL_BTN.PUSH },
+  { physical: PAD_INPUT.DPAD_RIGHT, logical: LOGICAL_BTN.PUSH },
+  { physical: PAD_INPUT.DPAD_DOWN, logical: LOGICAL_BTN.PUSH },
   { physical: PAD_INPUT.B, logical: LOGICAL_BTN.REPLAY },
   { physical: PAD_INPUT.MINUS, logical: LOGICAL_BTN.RESTART },
 ]);

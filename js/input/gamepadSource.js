@@ -23,8 +23,11 @@ function isPhysicalPressed(pad, physical) {
  * @param {(evt: import('./bindings.js').NormalizedInputEvent) => void} onEvent
  */
 export function createGamepadSource(bindings, onEvent) {
-  /** @type {Map<string, boolean>} */
-  const prevState = new Map();
+  /** @type {Set<string>} */
+  const pressedKeys = new Set();
+  /** @type {{ key: string, logical: import('./bindings.js').LogicalButton } | null} */
+  let active = null;
+  let locked = false;
 
   /** @param {number} nowMs */
   function poll(nowMs) {
@@ -40,41 +43,58 @@ export function createGamepadSource(bindings, onEvent) {
         const { physical, logical } = bindings[i];
         const pressed = isPhysicalPressed(pad, physical);
         const key = `${pad.index}:${i}`;
-        const wasPressed = prevState.get(key) ?? false;
+        const wasPressed = pressedKeys.has(key);
 
-        if (pressed !== wasPressed) {
-          prevState.set(key, pressed);
-          onEvent({
-            control: logical,
-            phase: pressed ? 'down' : 'up',
-            tsMs: nowMs,
-            source: 'gamepad',
-          });
+        if (pressed && !wasPressed) {
+          pressedKeys.add(key);
+          if (!locked) {
+            locked = true;
+            active = { key, logical };
+            onEvent({
+              control: logical,
+              phase: 'down',
+              tsMs: nowMs,
+              source: 'gamepad',
+            });
+          }
+        } else if (!pressed && wasPressed) {
+          pressedKeys.delete(key);
+          if (active && active.key === key) {
+            const releasedLogical = active.logical;
+            active = null;
+            onEvent({
+              control: releasedLogical,
+              phase: 'up',
+              tsMs: nowMs,
+              source: 'gamepad',
+            });
+          }
+          if (pressedKeys.size === 0) {
+            locked = false;
+          }
         }
       }
     }
 
-    if (!hasActivePad && prevState.size > 0) {
+    if (!hasActivePad && (pressedKeys.size > 0 || locked || active)) {
       reset(nowMs);
     }
   }
 
   /** @param {number} nowMs */
   function reset(nowMs = performance.now()) {
-    for (const [key, wasPressed] of prevState.entries()) {
-      if (!wasPressed) continue;
-      const bindingIdx = Number(key.split(':')[1]);
-      const binding = bindings[bindingIdx];
-      prevState.set(key, false);
-      if (binding) {
-        onEvent({
-          control: binding.logical,
-          phase: 'up',
-          tsMs: nowMs,
-          source: 'gamepad',
-        });
-      }
+    if (active) {
+      const releasedLogical = active.logical;
+      active = null;
+      onEvent({
+        control: releasedLogical,
+        phase: 'up',
+        tsMs: nowMs,
+        source: 'gamepad',
+      });
     }
+    pressedKeys.clear();
+    locked = false;
   }
 
   const handleReset = () => reset(performance.now());
@@ -90,7 +110,9 @@ export function createGamepadSource(bindings, onEvent) {
     window.removeEventListener('blur', handleReset);
     window.removeEventListener('gamepaddisconnected', handleReset);
     document.removeEventListener('visibilitychange', handleVisibility);
-    prevState.clear();
+    pressedKeys.clear();
+    active = null;
+    locked = false;
   }
 
   return { poll, reset, destroy };
