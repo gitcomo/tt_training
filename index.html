@@ -19,6 +19,7 @@
   <div class="action-area">
     <div class="swing-bar">
       <button id="btnTopspin" class="swing-btn topspin">상향 스윙</button>
+      <button id="btnFlat" class="swing-btn flat">플랫 스윙</button>
       <button id="btnBackspin" class="swing-btn backspin">하향 스윙</button>
     </div>
     <button id="btnReplay" class="replay-btn" title="상대 최근 타구부터 다시 보기" disabled>
@@ -45,7 +46,7 @@
     </div>
     <div class="checks">
       <label><input type="checkbox" id="blindCheck" checked> 상대 구질 숨김</label>
-      <label><input type="checkbox" id="guideCheck" checked> 거리선(45/75/100cm)</label>
+      <label><input type="checkbox" id="guideCheck" checked> 거리선(전진/중전진/중진)</label>
       <label><input type="checkbox" id="soundCheck" checked> 타구음</label>
     </div>
   </div>
@@ -53,8 +54,21 @@
   <div class="scenario-bar">
     <label for="scenarioSelect">연습 종목</label>
     <select id="scenarioSelect"></select>
+    <button id="btnScenarioSettings" class="settings-btn" type="button" title="선수 성향 설정">⚙</button>
   </div>
 </div>
+
+<dialog id="scenarioSettingsModal" class="settings-modal">
+  <div class="settings-header">
+    <h3 id="settingsTitle">연습 설정</h3>
+    <button id="btnSettingsClose" class="settings-close" type="button" aria-label="닫기">✕</button>
+  </div>
+  <div id="playerSlotsContainer" class="settings-body"></div>
+  <div class="settings-footer">
+    <button id="btnSettingsCancel" class="util" type="button">취소</button>
+    <button id="btnSettingsSave" class="util primary" type="button">적용</button>
+  </div>
+</dialog>
 
 <script type="module" src="./js/main.js"></script>
 </body>

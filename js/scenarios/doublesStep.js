@@ -1,11 +1,13 @@
 import { CONFIG } from '../core/config.js';
 import { SHOTS, ShotUtils } from '../core/shots.js';
+import { PlayerStore } from '../core/players.js';
 
 export const doublesStep = {
   id: 'doublesStep',
   name: '복식 스텝 연습',
   hasPartner: true,
   showOppGuides: true,
+  playerSlots: ['partner', 'opponent'],
 
   initScenarioData() {
     return { nextStarter: 'partner', replaySnap: null };
@@ -13,6 +15,13 @@ export const doublesStep = {
 
   resolveReturnShot(incomingShotKey, swingType) {
     const incomingType = SHOTS[incomingShotKey].type;
+
+    if (swingType === 'flat') {
+      if (incomingShotKey === 'powerTopspin' || incomingShotKey === 'loopTopspin') {
+        return 'midTopspin';
+      }
+      return 'noSpin';
+    }
 
     if (incomingShotKey === 'noSpin') {
       if (swingType === 'topspin') return 'midTopspin';
@@ -34,38 +43,9 @@ export const doublesStep = {
     return incomingShotKey;
   },
 
-  resolveAiShot(incomingShotKey) {
-    const r = Math.random();
-    if (incomingShotKey === 'noSpin') {
-      if (r < 0.50) return { shotKey: 'midTopspin', isBlock: false };
-      return { shotKey: r < 0.75 ? 'backspin_2' : 'backspin_4', isBlock: false };
-    }
-    if (incomingShotKey === 'backspin_4') {
-      return { shotKey: r < 0.60 ? 'powerTopspin' : 'backspin_2', isBlock: false };
-    }
-    if (incomingShotKey === 'backspin_2') {
-      return { shotKey: r < 0.60 ? 'midTopspin' : 'longBackspin', isBlock: false };
-    }
-    if (incomingShotKey === 'midTopspin') {
-      if (r < 0.10) return { shotKey: 'longBackspin', isBlock: false };
-      if (r < 0.20) return { shotKey: 'noSpin', isBlock: true };
-      return { shotKey: r < 0.65 ? 'powerTopspin' : 'midTopspin', isBlock: false };
-    }
-    if (incomingShotKey === 'powerTopspin') {
-      if (r < 0.20) return { shotKey: 'powerTopspin', isBlock: false };
-      return { shotKey: 'midTopspin', isBlock: true };
-    }
-    if (incomingShotKey === 'loopTopspin') {
-      if (r < 0.80) return { shotKey: 'midTopspin', isBlock: true };
-      return { shotKey: r < 0.90 ? 'powerTopspin' : 'backspin_4', isBlock: false };
-    }
-    if (incomingShotKey === 'longBackspin' || incomingShotKey === 'shortBackspin') {
-      if (r < 0.30) return { shotKey: 'noSpin', isBlock: false };
-      if (r < 0.55) return { shotKey: 'longBackspin', isBlock: false };
-      if (r < 0.75) return { shotKey: 'shortBackspin', isBlock: false };
-      return { shotKey: 'loopTopspin', isBlock: false };
-    }
-    return { shotKey: 'midTopspin', isBlock: false };
+  resolveAiShot(incomingShotKey, engine, role = 'opponent') {
+    const player = engine?.getPlayer ? engine.getPlayer(role) : PlayerStore.getDefaultPlayer();
+    return PlayerStore.resolveShot(player, incomingShotKey);
   },
 
   startNewRally(engine) {
@@ -166,7 +146,7 @@ export const doublesStep = {
     if (s.direction === 'near_to_opp') {
       const oppNext = s.nextShotKey
         ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
-        : this.resolveAiShot(s.shotKey);
+        : this.resolveAiShot(s.shotKey, engine, 'opponent');
       const nextTarget = s.hitter === 'partner' ? 'me' : 'partner';
 
       if (!hadPreSwing) {
@@ -194,9 +174,9 @@ export const doublesStep = {
 
       const partnerNext = s.nextShotKey
         ? { shotKey: s.nextShotKey, isBlock: !!s.nextIsBlock }
-        : this.resolveAiShot(s.shotKey);
+        : this.resolveAiShot(s.shotKey, engine, 'partner');
       state.partner.x = s.endX;
-      state.partner.z = s.isBodyStepIn ? CONFIG.Z_20 : s.zFullEnd;
+      state.partner.z = s.isBodyStepIn ? CONFIG.Z_CONTACT : s.zFullEnd;
 
       if (!hadPreSwing) {
         const useBlockAnim = partnerNext.isBlock || (s.sh.type === 'backspin' && partnerNext.shotKey === 'noSpin');
@@ -225,7 +205,7 @@ export const doublesStep = {
     if (s && state.playing) {
       const targetX = s.direction === 'near_to_opp' ? s.endX : s.startX;
       const stepInActive = s.direction === 'near_to_opp' && s.isBodyStepIn && state.elapsed >= s.tBounce;
-      const desiredZ = stepInActive ? CONFIG.OPP_Z_20 : state.opp.targetZ;
+      const desiredZ = stepInActive ? CONFIG.OPP_Z_CONTACT : state.opp.targetZ;
       const zLerp = stepInActive ? 0.38 : 0.25;
 
       state.opp.x += (targetX - state.opp.x) * 0.25;
@@ -257,7 +237,7 @@ export const doublesStep = {
           const uPost = Math.min(1, Math.max(0, (state.elapsed - s.tBounce) / s.tPost));
           const easePost = 1 - Math.pow(1 - uPost, 2);
           state.partner.x = s.endX;
-          state.partner.z = s.zFullEnd + (CONFIG.Z_20 - s.zFullEnd) * easePost;
+          state.partner.z = s.zFullEnd + (CONFIG.Z_CONTACT - s.zFullEnd) * easePost;
         } else {
           state.partner.x = s.endX;
           state.partner.z = s.zFullEnd;
@@ -366,7 +346,7 @@ export const doublesStep = {
     if (s.direction === 'near_to_opp') {
       return {
         turnText: s.hitter === 'me'
-          ? '내 타구 → 상대'
+          ? (s.isBlock ? '내 블록 → 상대' : '내 타구 → 상대')
           : (s.isBlock ? '파트너 블록 → 상대' : '파트너 타구 → 상대'),
         turnClass: 'badge ' + s.sh.type,
         shotText: (s.isBlock ? '블록: ' : '') + s.sh.name,

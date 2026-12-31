@@ -43,6 +43,10 @@ export const fhBhFootwork = {
   resolveReturnShot(incomingShotKey, swingType) {
     const incomingType = SHOTS[incomingShotKey].type;
 
+    if (swingType === 'flat') {
+      return incomingType === 'topspin' ? 'midTopspin' : 'noSpin';
+    }
+
     if (swingType === 'topspin') {
       if (incomingType === 'backspin') return 'loopTopspin';
       if (incomingShotKey === 'midTopspin') return Math.random() < 0.45 ? 'powerTopspin' : 'midTopspin';
@@ -210,7 +214,7 @@ export const fhBhFootwork = {
     if (s && state.playing) {
       const targetX = s.direction === 'near_to_opp' ? s.endX : s.startX;
       const stepInActive = s.direction === 'near_to_opp' && s.isBodyStepIn && state.elapsed >= s.tBounce;
-      const desiredZ = stepInActive ? CONFIG.OPP_Z_20 : state.opp.targetZ;
+      const desiredZ = stepInActive ? CONFIG.OPP_Z_CONTACT : state.opp.targetZ;
       const zLerp = stepInActive ? 0.38 : 0.25;
 
       state.opp.x += (targetX - state.opp.x) * 0.25;
@@ -310,9 +314,9 @@ export const fhBhFootwork = {
 
     if (s.direction === 'near_to_opp') {
       return {
-        turnText: `${phaseTag} ${curLabel} 타구 → 상대`,
+        turnText: `${phaseTag} ${curLabel} ${s.isBlock ? '블록' : '타구'} → 상대`,
         turnClass: 'badge ' + s.sh.type,
-        shotText: s.sh.name,
+        shotText: (s.isBlock ? '블록: ' : '') + s.sh.name,
         shotClass: 'badge ' + s.sh.type
       };
     }

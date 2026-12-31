@@ -30,36 +30,86 @@ export const ShotUtils = {
   },
 
   getTargetZ(shotKey) {
-    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.Z_45;
-    if (shotKey === 'powerTopspin') return CONFIG.Z_100;
-    return CONFIG.Z_75;
+    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.Z_CLOSE;
+    if (shotKey === 'powerTopspin') return CONFIG.Z_MID;
+    return CONFIG.Z_HALF_MID;
   },
 
   getOppZ(shotKey) {
-    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.OPP_Z_45;
-    if (shotKey === 'powerTopspin') return CONFIG.OPP_Z_100;
-    return CONFIG.OPP_Z_75;
+    if (this.NEAR_45_SHOTS.has(shotKey)) return CONFIG.OPP_Z_CLOSE;
+    if (shotKey === 'powerTopspin') return CONFIG.OPP_Z_MID;
+    return CONFIG.OPP_Z_HALF_MID;
+  },
+
+  lerpHexColor(hexA, hexB, t) {
+    const a = parseInt(hexA.slice(1), 16);
+    const b = parseInt(hexB.slice(1), 16);
+    const r = Math.round(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t);
+    const g = Math.round(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t);
+    const bl = Math.round((a & 255) + ((b & 255) - (a & 255)) * t);
+    return `rgb(${r}, ${g}, ${bl})`;
+  },
+
+  isInHitWindow(seg, t, zM) {
+    if (t < seg.tBounce) return false;
+    if (seg.sh.type !== 'topspin') return true;
+    const targetZM = Coord.visZToPhysZ(seg.zFullEnd);
+    return Math.abs(zM - targetZM) <= CONFIG.TIMING_WINDOW_M;
   },
 
   computeBallState(seg, t, waitingForInput, isBlind) {
     const sh = seg.sh;
-    const color = this.getDisplayBallColor(seg, t, isBlind);
+    let color = this.getDisplayBallColor(seg, t, isBlind);
 
     if (t < seg.tBounce) {
-      const u = Math.max(0, t / seg.tBounce);
+      const rawU = Math.max(0, t / seg.tBounce);
+      const u = this.applyDragU(rawU, seg.dragKPre);
       const xM = seg.xStartM + (seg.xBounceM - seg.xStartM) * u;
       const zM = seg.zStartM + (seg.zBounceM - seg.zStartM) * u;
       const arch = Math.pow(Math.sin(Math.pow(u, sh.drop) * Math.PI), 0.9);
       const y = (1 - u) * seg.startY + arch * sh.netH;
-      return { x: xM / CONFIG.TABLE_W_M, z: Coord.physZToVisZ(zM), y: Math.max(0, y), color };
+      return { x: xM / CONFIG.TABLE_W_M, z: Coord.physZToVisZ(zM), y: Math.max(0, y), color, hitRatio: 0 };
     }
 
-    const u = waitingForInput ? 1 : Math.min(1, (t - seg.tBounce) / seg.tPost);
+    const allowPass = seg.direction === 'opp_to_near' && seg.hitter === 'me';
+    const rawU = Math.max(0, (t - seg.tBounce) / seg.tPost);
+    const draggedU = this.applyDragU(rawU, seg.dragKPost);
+    const u = allowPass
+      ? draggedU
+      : (waitingForInput ? 1 : Math.min(1, draggedU));
+
     const xM = seg.xBounceM + (seg.xEndM - seg.xBounceM) * u;
     const zM = seg.zBounceM + (seg.zEndM - seg.zBounceM) * u;
-    const y = (seg.isApexHit || sh.risingHit)
-      ? Math.sin(u * Math.PI * 0.5) * sh.postH
-      : Math.sin(u * Math.PI) * sh.postH;
-    return { x: xM / CONFIG.TABLE_W_M, z: Coord.physZToVisZ(zM), y: Math.max(0, y), color };
+
+    let y;
+    if (seg.isApexHit || sh.risingHit) {
+      y = u <= 1
+        ? Math.sin(u * Math.PI * 0.5) * sh.postH
+        : sh.postH * u * (2 - u);
+    } else {
+      const du = u - 1;
+      y = u <= 1
+        ? Math.sin(u * Math.PI) * sh.postH
+        : (-Math.PI * sh.postH * du - 2.0 * sh.postH * du * du);
+    }
+    y = allowPass ? Math.max(CONFIG.FLOOR_Y, y) : Math.max(0, y);
+
+    let hitRatio = 0;
+    if (allowPass) {
+      const targetZM = Coord.visZToPhysZ(seg.zFullEnd);
+      const distM = Math.abs(zM - targetZM);
+      if (distM < CONFIG.TIMING_WINDOW_M) {
+        hitRatio = 1 - distM / CONFIG.TIMING_WINDOW_M;
+        color = this.lerpHexColor(color, '#ff1e1e', hitRatio);
+      }
+    }
+
+    return { x: xM / CONFIG.TABLE_W_M, z: Coord.physZToVisZ(zM), y, color, hitRatio };
+  },
+
+  applyDragU(rawU, k) {
+    if (rawU <= 0) return 0;
+    if (!k || k < 1e-4) return rawU;
+    return Math.log(1 + (Math.exp(k) - 1) * rawU) / k;
   }
 };

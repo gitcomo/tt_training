@@ -12,8 +12,9 @@
 | **Scenario ID** | `doublesStep` | `SCENARIOS` 등록 키 |
 | **표시 이름** | 복식 스텝 연습 | 하단 풀다운 메뉴 노출명 |
 | **파트너 활성화** | `true` | `hasPartner: true` |
+| **선수 슬롯** | `['partner', 'opponent']` | 설정 팝업(`⚙`)에서 파트너·상대방 개별 선택 |
 | **상대 거리선** | `true` | `showOppGuides: true` |
-| **훈련 목표** | 파트너↔나 교대 랠리에서 구질·거리(45/75/100cm) 판단 및 스텝 전환 | 블라인드 모드 대응 |
+| **훈련 목표** | 파트너↔나 교대 랠리에서 구질·거리(45/75/105cm) 판단 및 스텝 전환 | 블라인드 모드 대응 |
 | **전용 상태 (`scenarioData`)** | `{ nextStarter, replaySnap }` | 선공 교대 및 3단계 리플레이 저장 |
 
 ---
@@ -32,7 +33,7 @@ stateDiagram-v2
         OppToPartner --> PartnerToOpp : 파트너 타구 완료 (step1 -> step2)
         PartnerToOpp --> OppToMe : 상대 응수 완료 (step2 -> step3)
         OppToMe --> WaitInput : 내 타점 도착
-        WaitInput --> MeToOpp : 상향 / 하향 스윙 입력
+        WaitInput --> MeToOpp : 상향 / 플랫 / 하향 스윙 입력
         MeToOpp --> OppToPartner : 상대 응수 완료
     }
 
@@ -49,27 +50,21 @@ stateDiagram-v2
 
 ### 3-1. 내 스윙 응수 (`resolveReturnShot`)
 
-| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 하향 스윙 (`backspin`) |
-|---|---|---|
-| `noSpin` | `midTopspin` | `backspin_2` (50%) / `backspin_4` (50%) |
-| `shortBackspin` / `longBackspin` | `loopTopspin` | 동일 구질 유지 |
-| `backspin_2` | `midTopspin` | `longBackspin` |
-| `backspin_4` | `powerTopspin` | `backspin_2` |
-| `loopTopspin` | `midTopspin` | `backspin_4` |
-| `midTopspin` | `powerTopspin` | `longBackspin` |
-| `powerTopspin` | `midTopspin` | `longBackspin` |
+> 플랫 스윙(`flat`) 선택 시 엔진에서 `isBlock: true`로 처리됩니다.
 
-### 3-2. AI 응수 확률 (`resolveAiShot` — 상대·파트너 공통)
+| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 플랫 스윙 (`flat`, 블록) | 하향 스윙 (`backspin`) |
+|---|---|---|---|
+| `noSpin` | `midTopspin` | `noSpin` | `backspin_2` (50%) / `backspin_4` (50%) |
+| `shortBackspin` / `longBackspin` | `loopTopspin` | `noSpin` | 동일 구질 유지 |
+| `backspin_2` | `midTopspin` | `noSpin` | `longBackspin` |
+| `backspin_4` | `powerTopspin` | `noSpin` | `backspin_2` |
+| `loopTopspin` | `midTopspin` | `midTopspin` | `backspin_4` |
+| `midTopspin` | `powerTopspin` | `noSpin` | `longBackspin` |
+| `powerTopspin` | `midTopspin` | `midTopspin` | `longBackspin` |
 
-| 수신 구질 (`incoming`) | AI 응수 분기 (확률) |
-|---|---|
-| `noSpin` | `midTopspin` (50%) · `backspin_2` (25%) · `backspin_4` (25%) |
-| `shortBackspin` / `longBackspin` | `noSpin` (30%) · `longBackspin` (25%) · `shortBackspin` (20%) · `loopTopspin` (25%) |
-| `backspin_2` | `midTopspin` (60%) · `longBackspin` (40%) |
-| `backspin_4` | `powerTopspin` (60%) · `backspin_2` (40%) |
-| `loopTopspin` | `midTopspin` 블록 (80%) · `powerTopspin` (10%) · `backspin_4` (10%) |
-| `midTopspin` | `powerTopspin` (45%) · `midTopspin` (35%) · `longBackspin` (10%) · `noSpin` 블록 (10%) |
-| `powerTopspin` | `midTopspin` 블록 (80%) · `powerTopspin` (20%) |
+### 3-2. AI 응수 확률 (`resolveAiShot` — 선수 프로필 기반)
+
+`resolveAiShot(incomingShotKey, engine, role)`는 `PlayerStore.resolveShot(engine.getPlayer(role), incomingShotKey)`에 위임하여 `players.js`에 정의된 선수별 가중치(`weight`)로 다음 구질을 결정합니다. 설정 팝업에서 파트너(`partner`)와 상대방(`opponent`)에 서로 다른 선수를 배정할 수 있습니다.
 
 ---
 
@@ -77,8 +72,8 @@ stateDiagram-v2
 
 | 액터 | 구간 | 위치 이동 규칙 | 라켓 준비점 (`dotPos`) |
 |---|---|---|---|
-| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_20` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
-| **파트너 (`partner`)** | `opp_to_near` (파트너 차례) | 바운스 전까지 타구 지점(`endX`, `zFullEnd`) 이동, `isBodyStepIn`이면 바운스 후 `Z_20` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 `0` |
+| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_CONTACT` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
+| **파트너 (`partner`)** | `opp_to_near` (파트너 차례) | 바운스 전까지 타구 지점(`endX`, `zFullEnd`) 이동, `isBodyStepIn`이면 바운스 후 `Z_CONTACT` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 `0` |
 | **파트너 (`partner`)** | `near_to_opp` (파트너 타구 후) | 0.15초 경과 후 0.35초간 왼쪽 대기 위치(`PARTNER_CLEAR_X/Z`)로 이탈 | 스윙 종료 후 `0` 복귀 |
 | **파트너 (`partner`)** | 내 차례 진행 중 | 왼쪽 대기 위치(`PARTNER_CLEAR_X/Z`) 유지 | `0` 유지 |
 

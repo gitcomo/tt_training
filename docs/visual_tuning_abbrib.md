@@ -36,8 +36,8 @@
 | 테이블 하부 몸체·다리 | `drawTable` | 몸체 `#5c1419` (`x: -0.40..0.40`, `z = 0.96`), 다리 `#7f1d1d` (`[-0.41, -0.29]`, `[0.28, 0.41]`, `z = 0.97`) | `floorY = -(CONFIG.TABLE_H_M / CONFIG.NET_H_M) * CONFIG.NET_H` |
 | 네트 면·격자 | `drawNet` | 면 `rgba(15, 23, 42, 0.32)`, 격자 `rgba(226, 232, 240, 0.28)` (`lineWidth = 1`) | 가로 3줄(`i = 1..3`), 세로 11줄(`i = -5..5`, `0.1` 간격), `z = 0.5`, `x: -0.55..0.55` |
 | 네트 상단·기둥 | `drawNet` | 상단 `#f8fafc` (`2.4`), 기둥 `#0f172a` (`3.5`) | 기둥 y범위: 바닥 `+3` ~ 상단 `-2` |
-| 상대 쪽 거리선 | `drawOppGuideLines` | `OPP_Z_45` `rgba(56, 189, 248)` / `OPP_Z_75` `rgba(251, 146, 60)` / `OPP_Z_100` `rgba(248, 113, 113)`, 선 `0.45`, 글자 `0.85`, 점선 `[5, 5]`, 두께 `1.4`, `bold 10px sans-serif` | 라벨 `45` / `75` / `100`, 오프셋 `(pL.x - 22, pL.y + 3)`, `x: -0.54..0.54` |
-| 파트너 쪽 거리선 | `drawGuideLines` | `Z_45` `rgba(56, 189, 248)` / `Z_75` `rgba(251, 146, 60)` / `Z_100` `rgba(248, 113, 113)`, 선 `0.72`, 글자 `0.98`, 점선 `[7, 6]`, 두께 `1.8`, `bold 11px sans-serif` | 라벨을 선 기울기(`angle`)만큼 회전, `pL.x < 10`이면 `lx = 12` 보정 |
+| 상대 쪽 거리선 | `drawOppGuideLines` | `OPP_Z_CLOSE` `rgba(56, 189, 248)` / `OPP_Z_HALF_MID` `rgba(251, 146, 60)` / `OPP_Z_MID` `rgba(248, 113, 113)`, 선 `0.45`, 글자 `0.85`, 점선 `[5, 5]`, 두께 `1.4`, `bold 10px sans-serif` | 라벨 `전진` / `중전진` / `중진`, 오프셋 `(pL.x - 22, pL.y + 3)`, `x: -0.54..0.54` |
+| 파트너 쪽 거리선 | `drawGuideLines` | `Z_CLOSE` `rgba(56, 189, 248)` / `Z_HALF_MID` `rgba(251, 146, 60)` / `Z_MID` `rgba(248, 113, 113)`, 선 `0.72`, 글자 `0.98`, 점선 `[7, 6]`, 두께 `1.8`, `bold 11px sans-serif` | 라벨을 선 기울기(`angle`)만큼 회전, `pL.x < 10`이면 `lx = 12` 보정 |
 
 ---
 
@@ -80,7 +80,7 @@
 | 바운스링 | `drawBounceRing` | 표시 조건 `0 <= age <= 0.32`, `k = age / 0.32`, `rx = 0.018 + 0.055 * k`, `rz = rx * (CONFIG.TABLE_W_M / CONFIG.TABLE_L_M)`, 선 `rgba(255, 255, 255, (1 - k) * 0.9)` (`lineWidth = 2`), `steps = 18` | `age = state.elapsed - s.tBounce` |
 | 공 그림자 투명도 | `drawBall` | 테이블 위 `Math.max(0.14, 0.52 - b.y * 0.75)` / 밖 `Math.max(0.08, 0.28 - b.y * 0.45)` | `onTable`: `0 <= b.z <= 1` 및 `Math.abs(b.x) <= 0.52` |
 | 공 그림자 크기·색 | `drawBall` | `shadowSize = Math.max(0.55, 1 - b.y * 0.75)`, 타원 `(8.0, 3.6) * sh.scale * shadowSize`, `rgba(0, 0, 0, shadowAlpha)` | - |
-| 공 원근 상한 | `drawBall` | `maxBallScale = Camera.project(0, CONFIG.Z_45, 0).scale`, `ballScale = Math.min(p.scale, maxBallScale)` | - |
+| 공 원근 상한 | `drawBall` | `maxBallScale = Camera.project(0, CONFIG.Z_CLOSE, 0).scale`, `ballScale = Math.min(p.scale, maxBallScale)` | - |
 | 공 잔상 (`trail`) | `drawBall` | 투명도 `(i / trail.length) * 0.55`, 두께 `(i / trail.length) * 4.8`, 색 `trail[i].color` | 루프 후 `globalAlpha = 1` 복원 |
 | 공 본체·대기 강조 | `drawBall` | 반경 `9`(대기) / `7`(비행) `* ballScale`, 채우기 `#facc15`(대기) / `#f8fafc`(비행), 테두리 `b.color` (`lineWidth = 2.4`) | `state.waitingForInput` 기준 |
 
@@ -90,6 +90,6 @@
 
 * `[원본]` `renderFrame`은 `ctx.translate(canvas.width, 0)` 후 `ctx.rotate(Math.PI / 2)`된 회전 좌표계에서 모든 요소를 그립니다.
 * `[원본]` `drawUpperBody`는 `lineAngle`로 신체 하한선(`y = 0`)을 해당 `z`의 거리선에 수평 정렬하므로, 스윙 Y좌표는 FH·BH 모두 `y = 0` 기준으로 맞춰야 합니다.
-* `[원본]` `renderFrame`의 `b.z < 0.5` 기준 Z-order 분기(앞쪽: 공→네트→파트너 / 뒤쪽: 네트→파트너→공)와 `maxBallScale` 상한(`CONFIG.Z_45` 기준)을 유지합니다.
+* `[원본]` `renderFrame`의 `b.z < 0.5` 기준 Z-order 분기(앞쪽: 공→네트→파트너 / 뒤쪽: 네트→파트너→공)와 `maxBallScale` 상한(`CONFIG.Z_CLOSE` 기준)을 유지합니다.
 * `[수정안]` `drawUpperBody`의 `ctx.globalAlpha = Math.min(1, style.alpha + 0.3)`는 `if (isSwinging)` 분기 위에 두어 대기·백스윙·스윙 불투명도를 통일합니다.
 * `[수정안]` `lightSign = isOpp ? 1 : -1`로 타구면·뒷면 반전과 그라데이션 방향을 함께 제어하므로 `drawRacketFace` 내부 Y축 부호만 따로 뒤집지 않습니다.

@@ -58,12 +58,14 @@ stateDiagram-v2
 
 ### 3-1. 내 스윙 응수 (`resolveReturnShot`)
 
-| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 하향 스윙 (`backspin`) |
-|---|---|---|
-| `midTopspin` | `powerTopspin` (45%) / `midTopspin` (55%) | `longBackspin` |
-| `powerTopspin` / `loopTopspin` | `midTopspin` | `longBackspin` |
-| 하회전 (`backspin`) | `loopTopspin` | `longBackspin` (50%) / `shortBackspin` (50%) |
-| 무회전 (`noSpin`) | `midTopspin` | `longBackspin` (50%) / `shortBackspin` (50%) |
+> 플랫 스윙(`flat`) 선택 시 엔진에서 `isBlock: true`로 처리됩니다.
+
+| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 플랫 스윙 (`flat`, 블록) | 하향 스윙 (`backspin`) |
+|---|---|---|---|
+| `midTopspin` | `powerTopspin` (45%) / `midTopspin` (55%) | `midTopspin` | `longBackspin` |
+| `powerTopspin` / `loopTopspin` | `midTopspin` | `midTopspin` | `longBackspin` |
+| 하회전 (`backspin`) | `loopTopspin` | `noSpin` | `longBackspin` (50%) / `shortBackspin` (50%) |
+| 무회전 (`noSpin`) | `midTopspin` | `noSpin` | `longBackspin` (50%) / `shortBackspin` (50%) |
 
 ### 3-2. AI 응수 확률 (`resolveAiShot` — 상대 전용)
 
@@ -80,7 +82,7 @@ stateDiagram-v2
 
 | 액터 | 구간 | 위치 이동 규칙 | 라켓 준비점 (`dotPos`) |
 |---|---|---|---|
-| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_20` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
+| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_CONTACT` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
 | **파트너 (`partner`)** | 전체 구간 | 비활성화 (`hasPartner: false`) | 미사용 |
 
 ---

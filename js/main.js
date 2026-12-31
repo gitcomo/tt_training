@@ -1,10 +1,44 @@
 import { UI } from './ui.js';
 import { SimulationEngine } from './core/engine.js';
+import { createInputManager } from './input/index.js';
 
 UI.initScenarios();
 
-const engine = new SimulationEngine(UI.el.canvas, UI);
-UI.bindEvents(engine);
+let engine;
+
+const input = createInputManager({
+  onAction(action) {
+    if (!engine || UI.isSettingsOpen()) return;
+    switch (action) {
+      case 'SWING_TOPSPIN':
+        engine.executeMySwing('topspin');
+        break;
+      case 'SWING_FLAT':
+        engine.executeMySwing('flat');
+        break;
+      case 'SWING_BACKSPIN':
+        engine.executeMySwing('backspin');
+        break;
+      case 'REPLAY':
+        engine.replay();
+        break;
+      case 'TOGGLE_PLAY':
+        engine.togglePlay();
+        break;
+      case 'RESTART':
+        engine.scheduleRestart();
+        break;
+    }
+  },
+});
+
+engine = new SimulationEngine(UI.el.canvas, UI, {
+  onBeforeTick: (nowMs) => {
+    if (!UI.isSettingsOpen()) input.poll(nowMs);
+  },
+});
+
+UI.bindEvents(engine, (action) => input.dispatchAction(action, 'ui'));
 engine.setScenario(UI.el.scenarioSelect.value);
 engine.start();
 

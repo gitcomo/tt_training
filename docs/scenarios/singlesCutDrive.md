@@ -27,9 +27,10 @@ stateDiagram-v2
     Idle --> Countdown : 캔버스 클릭 또는 시작 버튼
     Countdown --> OppCut : 카운트다운 종료 (상대 커트 선공)
 
+    
     state "커트 대치 (phase: cut)" as CutPhase {
         OppCut --> WaitCut : 내 타점 도착
-        WaitCut --> MeCut : 하향 스윙 (커트 유지)
+        WaitCut --> MeCut : 하향 스윙 (커트 유지) / 플랫 스윙 (블록)
         MeCut --> OppCut : 상대 하회전 응수
     }
 
@@ -37,10 +38,10 @@ stateDiagram-v2
         WaitCut --> MeAttack : 상향 스윙 (루프 선제)
         MeAttack --> OppBlock : 상대 블록 (루프 직후 반대 코스 배분)
         OppBlock --> WaitAttack : 내 타점 도착
-        WaitAttack --> MeAttack : 상향 스윙 (파워 드라이브 마무리)
+        WaitAttack --> MeAttack : 상향 스윙 (파워 드라이브 마무리) / 플랫 스윙 (블록)
         WaitAttack --> MeCut : 하향 스윙 (커트 수비 전환)
     }
-
+    
     CutPhase --> Countdown : 캔버스 클릭 (3초 후 재시작)
     AttackPhase --> Countdown : 캔버스 클릭 (3초 후 재시작)
     WaitCut --> OppCut : 리플레이 (직전 상대 타구 반복)
@@ -56,12 +57,15 @@ stateDiagram-v2
 
 ### 3-1. 내 스윙 응수 (`resolveReturnShot`)
 
-| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 하향 스윙 (`backspin`) |
-|---|---|---|
-| `shortBackspin` / `longBackspin` | `loopTopspin` (1단계 선제) | `longBackspin` (65%) / `shortBackspin` (35%) |
-| `backspin_2` / `backspin_4` | `powerTopspin` (찬스볼 마무리) | `longBackspin` (65%) / `shortBackspin` (35%) |
-| `midTopspin` (블록 포함) | `powerTopspin` (2단계 마무리) | `backspin_2` |
-| `loopTopspin` / `powerTopspin` / `noSpin` | `midTopspin` | `backspin_2` |
+> 플랫 스윙(`flat`) 선택 시 엔진에서 `isBlock: true`로 처리됩니다.
+
+| 상대 구질 (`incoming`) | 상향 스윙 (`topspin`) | 플랫 스윙 (`flat`, 블록) | 하향 스윙 (`backspin`) |
+|---|---|---|---|
+| `shortBackspin` / `longBackspin` | `loopTopspin` (1단계 선제) | `noSpin` | `longBackspin` (65%) / `shortBackspin` (35%) |
+| `backspin_2` / `backspin_4` | `powerTopspin` (찬스볼 마무리) | `noSpin` | `longBackspin` (65%) / `shortBackspin` (35%) |
+| `midTopspin` (블록 포함) | `powerTopspin` (2단계 마무리) | `midTopspin` | `backspin_2` |
+| `loopTopspin` / `powerTopspin` | `midTopspin` | `midTopspin` | `backspin_2` |
+| `noSpin` | `midTopspin` | `noSpin` | `backspin_2` |
 
 ### 3-2. AI 응수 확률 (`resolveAiShot` — 상대 전용)
 
@@ -77,7 +81,7 @@ stateDiagram-v2
 
 | 액터 | 구간 | 위치 이동 규칙 | 라켓 준비점 (`dotPos`) |
 |---|---|---|---|
-| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_20` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
+| **상대 (`opp`)** | `near_to_opp` | 목표 X 추적, 하회전 반구(`isBodyStepIn`) 시 바운스 후 `OPP_Z_CONTACT` 전진 | 바운스 후 다음 구가 블록 아닌 상회전이면 아래(`+1`), 그 외 준비 자세(`0`) |
 | **파트너 (`partner`)** | 전체 구간 | 비활성화 (`hasPartner: false`) | 미사용 |
 
 ---

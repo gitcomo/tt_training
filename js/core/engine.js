@@ -2,22 +2,30 @@ import { CONFIG, Coord, Camera } from './config.js';
 import { SHOTS, ShotUtils } from './shots.js';
 import { AudioFX } from './audio.js';
 import { Renderer } from './renderer.js';
+import { PlayerStore } from './players.js';
 import { SCENARIOS } from '../scenarios/index.js';
 
 export class SimulationEngine {
-  constructor(canvas, ui) {
+  constructor(canvas, ui, hooks = {}) {
+
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.ui = ui;
+    this.onBeforeTick = hooks.onBeforeTick || null;
     this.scenario = null;
     this.lastTime = performance.now();
     this.state = this._createInitialState();
   }
 
-  _createInitialState() {
+_createInitialState() {
     return {
-      idle: true,          // 추가: 초기 정지(대기) 상태
-      playing: false,      // 변경: 시작 전에는 false
+      idle: true,
+      playing: false,
+      missed: false,
+      missReason: '',
+      whiffed: false,       // 추가: 헛스윙 후 공 통과 중
+      whiffReason: '',      // 추가: 헛스윙 사유
+      blockArmed: false,    // 추가: 블록 선입력 대기 상태
       waitingForInput: false,
       countdown: 0,
       lastCountdownInt: 0,
@@ -26,7 +34,7 @@ export class SimulationEngine {
       trail: [],
       playedEvents: new Set(),
       pendingSwingAnim: null,
-      opp:     { x: 0, z: CONFIG.OPP_Z_45, targetZ: CONFIG.OPP_Z_45, dotPos: 0 },
+      opp:     { x: 0, z: CONFIG.OPP_Z_CLOSE, targetZ: CONFIG.OPP_Z_CLOSE, dotPos: 0 },
       partner: { x: CONFIG.PARTNER_CLEAR_X, z: CONFIG.PARTNER_CLEAR_Z, targetZ: CONFIG.PARTNER_CLEAR_Z, dotPos: 0 },
       scenarioData: {}
     };
@@ -43,6 +51,11 @@ export class SimulationEngine {
     this.ui.syncWaiting(false);
     this.ui.syncReplayButton(false);
     this.ui.updateBadges(this);
+  }
+
+  getPlayer(role) {
+    if (!this.scenario) return PlayerStore.getDefaultPlayer();
+    return PlayerStore.getPlayerForRole(this.scenario, role);
   }
 
   setWaitingForInput(isWaiting) {
@@ -142,14 +155,14 @@ export class SimulationEngine {
     let nextIsBlock = false;
 
     if (direction === 'near_to_opp') {
-      zStart = startZ !== null ? startZ : (hitter === 'partner' ? this.state.partner.z : CONFIG.Z_75);
+      zStart = startZ !== null ? startZ : (hitter === 'partner' ? this.state.partner.z : CONFIG.Z_HALF_MID);
       this.state.opp.targetZ = ShotUtils.getOppZ(shotKey);
       zFullEnd = this.state.opp.targetZ;
       if (fixedOpts && fixedOpts.nextShotKey) {
         nextShotKey = fixedOpts.nextShotKey;
         nextIsBlock = !!fixedOpts.nextIsBlock;
       } else {
-        const oppNext = this.scenario.resolveAiShot(shotKey);
+        const oppNext = this.scenario.resolveAiShot(shotKey, this, 'opponent');
         nextShotKey = oppNext.shotKey;
         nextIsBlock = oppNext.isBlock;
       }
@@ -162,7 +175,7 @@ export class SimulationEngine {
           nextShotKey = fixedOpts.nextShotKey;
           nextIsBlock = !!fixedOpts.nextIsBlock;
         } else {
-          const partnerNext = this.scenario.resolveAiShot(shotKey);
+          const partnerNext = this.scenario.resolveAiShot(shotKey, this, 'partner');
           nextShotKey = partnerNext.shotKey;
           nextIsBlock = partnerNext.isBlock;
         }
@@ -198,12 +211,23 @@ export class SimulationEngine {
     const dRefM = 0.45 + sh.bounceZ * CONFIG.TABLE_L_M;
     const distRatio = Math.min(1.32, Math.max(0.78, dPreM / dRefM));
 
-    const vPre  = sh.baseV * Math.pow(distRatio, sh.powerExp);
-    const vPost = vPre * sh.postRatio;
+    const vPre = sh.baseV * Math.pow(distRatio, sh.powerExp);
+    const dragKPre  = CONFIG.AIR_DRAG_PRE * dPreM;
+    const dragKPost = CONFIG.AIR_DRAG_POST * dPostM;
 
+    // 바운스 전: 기존 체공시간(tBounce)은 유지하되, 출발은 빠르고 바운스 직전에 감속
     const tBounce = Math.max(0.18, dPreM / vPre);
-    const tPost   = Math.max(isApexHit ? 0.14 : 0.11, dPostM / vPost);
-    const endY    = (isApexHit || sh.risingHit) ? sh.postH : 0.10;
+    const vImpact = dragKPre > 1e-4
+      ? vPre * (1 - Math.exp(-dragKPre)) / dragKPre
+      : vPre;
+
+    // 바운스 후: 바운스 직전 속도(vImpact)에 반발 감속(postRatio) + 공기저항 감속 적용
+    const vPost = vImpact * sh.postRatio;
+    const tPostRaw = dragKPost > 1e-4
+      ? (Math.exp(dragKPost) - 1) / (CONFIG.AIR_DRAG_POST * vPost)
+      : dPostM / vPost;
+    const tPost = Math.max(isApexHit ? 0.14 : 0.11, tPostRaw);
+    const endY  = (isApexHit || sh.risingHit) ? sh.postH : 0.10;
 
     const seg = {
       direction, shotKey, sh, hitter,
@@ -215,6 +239,7 @@ export class SimulationEngine {
       partnerStartX: this.state.partner.x,
       partnerStartZ: this.state.partner.z,
       nextShotKey, nextIsBlock,
+      dragKPre, dragKPost,
       tBounce, tPost,
       tHitEnd: tBounce + tPost
     };
@@ -231,38 +256,125 @@ export class SimulationEngine {
     this.setWaitingForInput(false);
     this.ui.syncReplayButton(this.scenario.canReplay(this));
     this.ui.updateBadges(this);
+
+    this.state.whiffed = false;
+    this.state.whiffReason = '';
+    this.state.blockArmed = false;
+    this.ui.syncBlockArmed(false);
+  }
+
+  triggerMiss(reason) {
+    if (this.state.missed) return;
+    const opts = this.ui.getOptions();
+    this.state.missed = true;
+    this.state.missReason = reason;
+    this.state.blockArmed = false;
+    this.state.playing = false;
+    this.ui.syncBlockArmed(false);
+    this.setWaitingForInput(false);
+    this.ui.syncPlayButton(false, false, true);
+    this.ui.syncReplayButton(this.scenario.canReplay(this));
+    AudioFX.beep(220, 0.12, 0.12, opts.sound);
+    this.ui.updateBadges(this);
+  }
+
+  _recordWhiff(reason) {
+    const opts = this.ui.getOptions();
+    this.state.whiffed = true;
+    this.state.whiffReason = reason;
+    this.state.blockArmed = false;
+    this.ui.syncBlockArmed(false);
+    this.setWaitingForInput(false);
+    AudioFX.beep(280, 0.06, 0.08, opts.sound);
+    this.ui.updateBadges(this);
+  }
+
+  _commitMyReturn(s, b, swingType) {
+    const nextKey = this.scenario.resolveReturnShot(s.shotKey, swingType);
+    const isBlock = swingType === 'flat';
+    const dur = isBlock ? 0.28 : 0.34;
+    this.state.blockArmed = false;
+    this.ui.syncBlockArmed(false);
+    this.state.pendingSwingAnim = {
+      who: 'me',
+      type: isBlock ? 'block' : SHOTS[nextKey].swing,
+      color: ShotUtils.getSwingColor(nextKey, isBlock),
+      timer: dur, dur
+    };
+    this.setWaitingForInput(false);
+    this.startSegment('near_to_opp', nextKey, 'me', b.x, b.z, isBlock, null, Math.max(0.05, b.y));
   }
 
   executeMySwing(swingType) {
-    if (!this.state.seg || !this.state.waitingForInput) return;
     const s = this.state.seg;
-    const nextKey = this.scenario.resolveReturnShot(s.shotKey, swingType);
-    this.state.pendingSwingAnim = {
-      who: 'me',
-      type: SHOTS[nextKey].swing,
-      color: ShotUtils.getSwingColor(nextKey),
-      timer: 0.34, dur: 0.34
-    };
-    this.setWaitingForInput(false);
-    this.startSegment('near_to_opp', nextKey, 'me', s.endX, s.zEnd, false, null, s.endY);
+    if (!this.state.playing || this.state.missed || this.state.whiffed || !s) return;
+    if (s.direction !== 'opp_to_near' || s.hitter !== 'me') return;
+
+    const opts = this.ui.getOptions();
+    const b = ShotUtils.computeBallState(s, this.state.elapsed, false, opts.blind);
+    const zM = Coord.visZToPhysZ(b.z);
+    const targetZM = Coord.visZToPhysZ(s.zFullEnd);
+
+    // 플랫 스윙(블록): 거리선 이전이면 준비 대기, 거리선 이후 유효 범위면 즉시 타격
+    if (swingType === 'flat') {
+      if (zM < targetZM) {
+        this.state.blockArmed = true;
+        this.ui.syncBlockArmed(true);
+        this.ui.updateBadges(this);
+        return;
+      }
+      if (s.sh.type === 'topspin' && zM > targetZM + CONFIG.TIMING_WINDOW_M) {
+        this._recordWhiff('타이밍 미스 (늦음)');
+        return;
+      }
+      this._commitMyReturn(s, b, 'flat');
+      return;
+    }
+
+    // 상향·하향 스윙: 기존 블록 대기가 있었다면 해제
+    if (this.state.blockArmed) {
+      this.state.blockArmed = false;
+      this.ui.syncBlockArmed(false);
+    }
+
+    if (s.sh.type === 'topspin') {
+      const diffM = zM - targetZM;
+      if (this.state.elapsed < s.tBounce || Math.abs(diffM) > CONFIG.TIMING_WINDOW_M) {
+        this._recordWhiff((this.state.elapsed < s.tBounce || diffM < 0) ? '타이밍 미스 (빠름)' : '타이밍 미스 (늦음)');
+        return;
+      }
+    } else if (this.state.elapsed < s.tBounce) {
+      return; // 하회전·무회전은 바운스 전 입력만 무시
+    }
+
+    this._commitMyReturn(s, b, swingType);
   }
 
   replay() {
     if (!this.scenario.canReplay(this)) return;
     this.state.idle = false;
+    this.state.missed = false;
+    this.state.missReason = '';
     if (!this.state.playing) {
       this.state.playing = true;
-      this.ui.syncPlayButton(true, false);
     }
+    this.ui.syncPlayButton(true, false, false);
     this.state.countdown = 0;
     this.scenario.replay(this);
+
+    this.state.whiffed = false;
+    this.state.whiffReason = '';
+    this.state.blockArmed = false;
+    this.ui.syncBlockArmed(false);
   }
 
   scheduleRestart() {
     const opts = this.ui.getOptions();
     this.state.idle = false;
+    this.state.missed = false;
+    this.state.missReason = '';
     this.state.playing = true;
-    this.ui.syncPlayButton(true, false);
+    this.ui.syncPlayButton(true, false, false);
     this.state.countdown = 3.0;
     this.state.lastCountdownInt = 3;
     this.state.seg = null;
@@ -280,18 +392,25 @@ export class SimulationEngine {
     this.setWaitingForInput(false);
     AudioFX.beep(660, 0.05, 0.08, opts.sound);
     this.ui.updateBadges(this);
+
+    this.state.whiffed = false;
+    this.state.whiffReason = '';
+    this.state.blockArmed = false;
+    this.ui.syncBlockArmed(false);
   }
 
   togglePlay() {
+    if (this.state.missed) return; // 미스 후에는 재시작·리플레이만 허용
     if (this.state.idle) {
       this.scheduleRestart();
       return;
     }
     this.state.playing = !this.state.playing;
-    this.ui.syncPlayButton(this.state.playing, false);
+    this.ui.syncPlayButton(this.state.playing, false, false);
   }
 
   tick(now) {
+    if (this.onBeforeTick) this.onBeforeTick(now);
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
     const opts = this.ui.getOptions();
@@ -329,7 +448,21 @@ export class SimulationEngine {
         if (this.state.trail.length > 16) this.state.trail.shift();
 
         this.ui.updateBadges(this);
-        if (this.state.elapsed >= s.tHitEnd) {
+
+        const isMyTurn = s.direction === 'opp_to_near' && s.hitter === 'me';
+        if (isMyTurn) {
+          const zM = Coord.visZToPhysZ(b.z);
+          const targetZM = Coord.visZToPhysZ(s.zFullEnd);
+
+          if (this.state.blockArmed && !this.state.whiffed && zM >= targetZM) {
+            this._commitMyReturn(s, b, 'flat');
+          } else {
+            this.ui.syncWaiting(!this.state.whiffed && ShotUtils.isInHitWindow(s, this.state.elapsed, zM));
+            if (zM >= CONFIG.MISS_Z_M || b.y <= CONFIG.FLOOR_Y) {
+              this.triggerMiss(this.state.whiffed ? this.state.whiffReason : '놓침 (미스)');
+            }
+          }
+        } else if (this.state.elapsed >= s.tHitEnd) {
           this.scenario.advanceRally(this);
         }
       }
